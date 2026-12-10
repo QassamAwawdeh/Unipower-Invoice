@@ -1,0 +1,66 @@
+{
+  "name": "unipower",
+  "productName": "UniPower",
+  "version": "1.2.0",
+  "description": "UniPower (يوني بور) - Unipower Renewable Energy invoices",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "author": "Unipower Renewable Energy",
+  "build": {
+    "appId": "com.unipower.invoice",
+    "productName": "UniPower",
+    "copyright": "Unipower Renewable Energy",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "splash.html",
+      "lib/**",
+      "fonts/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "يوني بور",
+      "artifactName": "UniPower-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "QassamAwawdeh",
+        "repo": "Unipower-Invoice",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
