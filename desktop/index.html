@@ -75,6 +75,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 #topnav{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:4px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
 #topnav .sp{flex:1}
+#ltabs .tab{padding:8px 4px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:13px;color:var(--ink)}#ltabs .tab.on{background:var(--pri);color:#fff;font-weight:700}
 #topnav button{border:0;background:transparent;padding:9px 14px;border-radius:8px;font-size:14px;color:var(--ink)}
 #topnav button.tab.on{background:var(--pri);color:#fff;font-weight:700}
 #topnav button:hover:not(.on){background:var(--bg)}
@@ -94,6 +95,8 @@ button:disabled{opacity:.6;cursor:wait}
 #upd{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--pri);color:#fff;padding:10px 14px;border-radius:12px;z-index:70;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3)}#upd[hidden]{display:none}#upd button{background:#fff;color:#0a2a66;border:0;padding:6px 10px;font-weight:700}
 .abt{text-align:center;display:grid;gap:6px}.abt img{max-width:260px;margin:0 auto}.abt .ph{font-size:13px;color:var(--mut)}
 @media print{#topnav{display:none!important}}
+#printArea{display:none}
+@media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block}.pp{position:relative;width:210mm;height:296mm;overflow:hidden;page-break-after:always;break-after:page}.pp:last-child{page-break-after:auto;break-after:auto}}
 
 .stampbox{display:none;margin-top:26px;text-align:start}.stampbox img{max-height:110px;max-width:240px;display:inline-block}
 .words{margin-top:18px;font-size:13px;color:#14213d;direction:rtl;text-align:right;unicode-bidi:plaintext;font-weight:600;line-height:1.7}.words:empty{display:none}.words span{color:#667085;font-weight:400}
@@ -144,7 +147,10 @@ button:disabled{opacity:.6;cursor:wait}
 4- مسؤولية الشركة هي الإنتاجية المتوقعة للنظام وليس بقيمة او كمية الاستهلاك للزبون.
 5- لا تتحمل الشركة مسؤولية أي أخطاء كهربائية خاصة بالمبنى.
 6- الإنتاجية المتوقعة للنظام تكون ضمن كفاءة الأجهزة والبطاريات والألواح المذكورة في ورقة البيانات Data Sheet الخاصة بكل منها.</textarea>
+  <label>عدد صفحات الـ PDF / الطباعة</label><select id="pgSel" style="width:100%"><option value="0">تلقائي (حسب عدد البنود)</option><option value="1">اضغطها بصفحة واحدة</option><option value="2">حد أقصى صفحتين</option><option value="3">حد أقصى 3 صفحات</option></select>
   <button class="pri" id="dl" type="button">⬇ تحميل الفاتورة + الكفالة PDF</button>
+  <button id="prn" type="button" style="margin-top:8px;width:100%">🖨 طباعة مباشرة</button>
+  <div class="row2" style="margin-top:8px"><button id="dlImg" type="button">🖼 الفاتورة كصورة</button><button id="dlImgW" type="button">🖼 الكفالة كصورة</button></div>
   <div id="msg"></div>
  </div>
  <div class="card prev"><div class="scroll" id="pvw"><div id="pv">
@@ -197,7 +203,10 @@ button:disabled{opacity:.6;cursor:wait}
   <div class="sec"><h3>اكسسوارات</h3><div id="mi_acc"></div><button type="button" class="madd" data-k="acc">+ إضافة بند إلى اكسسوارات</button></div><div class="sec"><h3>حديد</h3><div id="mi_iron"></div><button type="button" class="madd" data-k="iron">+ إضافة بند إلى حديد</button></div><div class="sec"><h3>تركيب</h3><div id="mi_inst"></div><button type="button" class="madd" data-k="inst">+ إضافة بند إلى تركيب</button></div>
   <div class="sec"><h3>الدفعات (تُخصم من المجموع)</h3><div id="mPays"></div><button type="button" id="mPayAdd">+ إضافة دفعة</button></div>
   <label>ملاحظات (اختياري)</label><textarea id="mnotes" rows="3"></textarea>
+  <label>عدد صفحات الـ PDF / الطباعة</label><select id="mpgSel" style="width:100%"><option value="0">تلقائي (حسب عدد البنود)</option><option value="1">اضغطها بصفحة واحدة</option><option value="2">حد أقصى صفحتين</option><option value="3">حد أقصى 3 صفحات</option></select>
   <button class="pri" id="mdl" type="button">⬇ تحميل الفاتورة PDF</button>
+  <button id="mprn" type="button" style="margin-top:8px;width:100%">🖨 طباعة مباشرة</button>
+  <button id="mdlImg" type="button" style="margin-top:8px;width:100%">🖼 تحميل الفاتورة كصورة</button>
   <div id="mmsg" style="font-size:13px;color:var(--mut);margin-top:8px;min-height:18px"></div>
  </div>
  <div class="card prev"><div class="scroll" id="mpvw"><div id="mpv">
@@ -215,7 +224,8 @@ button:disabled{opacity:.6;cursor:wait}
  </div></div></div>
 </div>
 <datalist id="catdl"></datalist>
-<div id="modal" hidden><div class="mbox"><div class="mh"><b>الفواتير المحفوظة</b><span><button id="bFolder" type="button">فتح المجلد</button> <button id="bClose" type="button">✕</button></span></div><input id="q" placeholder="بحث باسم العميل أو رقم الفاتورة"><div id="mlist"></div></div></div>
+<div id="printArea"></div>
+<div id="modal" hidden><div class="mbox"><div class="mh"><b>الفواتير المحفوظة</b><span><button id="bFolder" type="button">فتح المجلد</button> <button id="bClose" type="button">✕</button></span></div><div id="ltabs" style="display:flex;gap:6px;margin:8px 0"></div><input id="q" placeholder="بحث باسم العميل أو رقم الفاتورة"><div id="mlist"></div></div></div>
 <div id="amodal" hidden><div class="mbox"><div class="mh"><b>حول البرنامج</b><button id="aClose" type="button">✕</button></div><div class="abt"><img id="aLogo" alt=""><b>يوني بور</b><div id="aVer" class="ph"></div><div>Unipower Renewable Energy</div><div class="ph">المهندس قسام عواوده · 0597394873<br>المهندس مقداد عمايرة · 0598781241</div><div id="aStat" class="ph"></div><button id="aChk" type="button" style="display:none">التحقق من التحديثات</button></div></div></div>
 <div id="setmodal" hidden><div class="mbox"><div class="mh"><b>الإعدادات</b><button id="setClose" type="button">✕</button></div>
 <div style="overflow:auto;display:grid;gap:12px">
@@ -228,6 +238,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div id="cmodal" hidden><div class="mbox"><div class="mh"><b>قائمة الأصناف</b><button id="cClose" type="button">✕</button></div>
 <div class="row3"><input id="cnN" placeholder="صنف جديد (الاسم)"><input id="cnP" type="number" min="0" step="any" placeholder="السعر"><button id="cnAdd" type="button">+ حفظ</button></div>
 <div class="row3" style="grid-template-columns:1fr 1fr"><input id="cq" placeholder="بحث (مثلاً 10K أو Jinko)"><select id="cc"></select></div>
+<button id="cImp" type="button" style="width:100%;margin:6px 0">⤵ استيراد الأصناف من الفواتير المحفوظة</button>
 <div id="cmsg"></div><div id="clist" style="overflow:auto"></div></div></div>
 <script>
 (function(){
@@ -361,30 +372,81 @@ function fit1(wid,pid){
 function fit(){fit1("pvw","pv");fit1("mpvw","mpv")}
 async function unfit(){[["pvw","pv"],["mpvw","mpv"]].forEach(function(x){var w=$(x[0]),p=$(x[1]);p.style.transform="none";w.style.height="auto";w.style.overflow="visible"});await new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})})}
 window.addEventListener("resize",fit);
-async function makePdf(els){
- await unfit();
- var jsPDF=window.jspdf.jsPDF,pdf=new jsPDF({unit:"mm",format:"a4"}),first=true;
- els=els||[$("inv"),$("war")];
+function pgN(id){return parseInt($(id).value,10)||0}
+function atomsOf(el){
+ var top0=el.getBoundingClientRect().top,res=[];
+ function add(n){var r=n.getBoundingClientRect();if(r.height>0)res.push([r.top-top0,r.bottom-top0])}
+ el.querySelectorAll("tr").forEach(add);
+ function walk(n){Array.prototype.forEach.call(n.children,function(c){
+  if(c.tagName==="TABLE"||c.tagName==="THEAD"||c.tagName==="TBODY"||c.tagName==="TR")return;
+  if(c.querySelector&&c.querySelector("table")){walk(c)}else add(c)})}
+ walk(el);return res}
+function cutPoints(el,pageH,first,rest){
+ var at=atomsOf(el),total=el.getBoundingClientRect().height,cuts=[0],y=0,guard=0;
+ var cand=[];at.forEach(function(a){cand.push(a[0],a[1])});
+ function valid(c){for(var i=0;i<at.length;i++){if(c>at[i][0]+1&&c<at[i][1]-1)return false}return true}
+ while(guard++<30){
+  var lim=y+(cuts.length===1?first:rest);
+  if(total<=lim+1){break}
+  var best=-1;cand.forEach(function(c){if(c>y+(lim-y)*0.35&&c<=lim&&c>best&&valid(c))best=c});
+  if(best<0)best=lim;
+  cuts.push(best);y=best}
+ cuts.push(total);return cuts}
+async function makePages(els,maxPages){
+ await unfit();var out=[],W=210,H=297,M=10;
  for(var e=0;e<els.length;e++){
- var canvas=await html2canvas(els[e],{scale:2,backgroundColor:"#ffffff",useCORS:true});
- var W=210,H=297,pageH=Math.floor(canvas.width*H/W),pages=Math.ceil(canvas.height/pageH);
- var imgH=canvas.height*W/canvas.width;
- if(imgH>H&&imgH<=H*1.2){if(!first)pdf.addPage();first=false;var k=H/imgH,w=W*k;pdf.addImage(canvas.toDataURL("image/jpeg",0.95),"JPEG",(W-w)/2,0,w,H);continue}
- for(var p=0;p<pages;p++){
-  var s=document.createElement("canvas");s.width=canvas.width;s.height=Math.min(pageH,canvas.height-p*pageH);
-  var g=s.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,s.width,s.height);
-  g.drawImage(canvas,0,p*pageH,canvas.width,s.height,0,0,s.width,s.height);
-  if(!first)pdf.addPage();first=false;
-  pdf.addImage(s.toDataURL("image/jpeg",0.95),"JPEG",0,0,W,s.height*W/canvas.width);
+  var el=els[e],canvas=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true});
+  var rw=el.getBoundingClientRect().width,k=canvas.width/rw,mmPx=rw/W;
+  var imgH=canvas.height*W/canvas.width;
+  function put(y0,y1,sc,top){
+   var sv=document.createElement("canvas");sv.width=canvas.width;sv.height=Math.max(1,y1-y0);
+   var g=sv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,sv.width,sv.height);
+   g.drawImage(canvas,0,y0,canvas.width,sv.height,0,0,sv.width,sv.height);
+   var w=W*sc;out.push({url:sv.toDataURL("image/jpeg",0.95),x:(W-w)/2,y:top,w:w,h:sv.height*W/canvas.width*sc})}
+  if(maxPages===1||(!maxPages&&imgH<=H*1.03)){
+   var kk=Math.min(1,H/imgH);put(0,canvas.height,kk,0);continue}
+  var sc=1,cuts;
+  for(;;){
+   cuts=cutPoints(el,0,(H-M)*mmPx/sc,(H-2*M)*mmPx/sc);
+   if(!maxPages||cuts.length-1<=maxPages||sc<=0.45)break;
+   sc=Math.round((sc-0.03)*100)/100}
+  for(var p=0;p<cuts.length-1;p++)put(Math.round(cuts[p]*k),Math.round(cuts[p+1]*k),sc,p?M:0);
  }
- }
+ return out;
+}
+async function makePdf(els,maxPages){
+ var jsPDF=window.jspdf.jsPDF,pdf=new jsPDF({unit:"mm",format:"a4"});
+ var pg=await makePages(els||[$("inv"),$("war")],maxPages);
+ pg.forEach(function(p,i){if(i)pdf.addPage();pdf.addImage(p.url,"JPEG",p.x,p.y,p.w,p.h)});
  return pdf.output("blob");
+}
+async function printPages(els,maxPages){
+ var pg=await makePages(els,maxPages),ar=$("printArea");
+ ar.textContent="";
+ pg.forEach(function(p){var d=document.createElement("div");d.className="pp";var im=document.createElement("img");im.src=p.url;im.style.cssText="position:absolute;left:"+p.x+"mm;top:"+p.y+"mm;width:"+p.w+"mm;height:"+p.h+"mm";d.appendChild(im);ar.appendChild(d)});
+ await Promise.all(Array.prototype.map.call(ar.querySelectorAll("img"),function(i){return i.decode?i.decode().catch(function(){}):0}));
+ document.body.classList.add("printing");
+ var done=function(){document.body.classList.remove("printing");ar.textContent="";window.removeEventListener("afterprint",done)};
+ window.addEventListener("afterprint",done);
+ window.print();
+ setTimeout(function(){if(document.body.classList.contains("printing")&&!window.__prn)done()},60000);
+}
+async function makeImg(el){
+ await unfit();
+ var c=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true});
+ return await new Promise(function(r){c.toBlob(r,"image/png")});
+}
+async function imgBtn(btn,el,nm,out,after){
+ btn.disabled=true;out("جاري تجهيز الصورة…");
+ try{if(!window.html2canvas)throw new Error("lib");var b=await makeImg(el);await deliver(b,nm.replace(/[^\w\-]+/g,"_")+".png");out("تم تجهيز الصورة ✓");if(after)await after()}
+ catch(e){out(e&&e.code==="declined"?"تم الإلغاء.":"تعذّر إنشاء الصورة.")}
+ btn.disabled=false;fit();
 }
 $("dl").onclick=async function(){
  var btn=$("dl");btn.disabled=true;msg("جاري تجهيز الملف…");
  try{
   if(!window.html2canvas||!window.jspdf)throw new Error("lib");
-  var blob=await makePdf();
+  var blob=await makePdf(null,pgN("pgSel"));
   var name=($("no").value||"invoice").replace(/[^\w\-]+/g,"_")+".pdf";
   await deliver(blob,name);
   msg("تم تجهيز الملف ✓");if(HAS)await saveCurrent(true);
@@ -420,12 +482,18 @@ async function saveCurrent(quiet){
  }catch(e){msg("تعذّر الحفظ.");return false}
 }
 function esc(t){var d=document.createElement("span");d.textContent=t;return d}
+var LT="u";
+function ltype(r){var m=r.meta||{};return m.kind==="ms"?"ms":(m.doc==="qt"?"qt":"u")}
 async function showList(){
  $("modal").hidden=false;var box=$("mlist");box.textContent="";
  var arr=[];try{arr=await window.store.list()}catch(e){}
+ var cnt={u:0,qt:0,ms:0};arr.forEach(function(r){cnt[ltype(r)]++});
+ var tb=$("ltabs");tb.textContent="";
+ [["u","🧾 فواتير Unipower"],["qt","📝 عروض أسعار"],["ms","🔧 فواتير مصانعة"]].forEach(function(t){var b=document.createElement("button");b.type="button";b.className="tab"+(LT===t[0]?" on":"");b.style.flex="1";b.textContent=t[1]+" ("+cnt[t[0]]+")";b.onclick=function(){LT=t[0];showList()};tb.appendChild(b)});
  var q=$("q").value.trim().toLowerCase();
+ arr=arr.filter(function(r){return ltype(r)===LT});
  arr=arr.filter(function(r){var m=r.meta||{};return !q||((m.no||"")+" "+(m.cust||"")).toLowerCase().indexOf(q)>=0});
- if(!arr.length){var e=document.createElement("div");e.className="empty";e.textContent="ما في فواتير محفوظة.";box.appendChild(e);return}
+ if(!arr.length){var e=document.createElement("div");e.className="empty";e.textContent="ما في ملفات محفوظة بهالقسم.";box.appendChild(e);return}
  arr.forEach(function(r){
   var m=r.meta||{},row=document.createElement("div");row.className="mi";
   var t=document.createElement("div");t.className="t";
@@ -502,10 +570,13 @@ function showCat(){
  });
  if(arr.length>shown.length){var m=document.createElement("div");m.className="empty";m.textContent="عرض أول 100 من "+arr.length+" — استخدم البحث لتضييق النتائج.";box.appendChild(m)}
 }
+function learnList(list){
+ var n=0;list.forEach(function(it){var nm=(it.n||"").trim();if(!nm)return;var pr=String(it.p==null?"":it.p).trim(),m=catFind(nm);
+  if(!m){CAT.push({c:"أخرى",n:nm,p:pr});n++}else if((m.p===""||m.p==null)&&pr!==""){m.p=pr;n++}});
+ return n}
 function learnItems(){
- var ch=false;
- items.forEach(function(it){var n=(it.n||"").trim();if(n&&!catFind(n)){CAT.push({c:"أخرى",n:n,p:String(it.p||"")});ch=true}});
- if(ch){fillDL();catSave()}
+ var all=items.slice();["acc","iron","inst"].forEach(function(k){if(typeof ms!=="undefined"&&ms[k])all=all.concat(ms[k])});
+ if(learnList(all)){fillDL();catSave()}
 }
 
 if(HAS){
@@ -515,6 +586,10 @@ if(HAS){
  $("cClose").onclick=function(){$("cmodal").hidden=true};
  $("cmodal").addEventListener("click",function(e){if(e.target===$("cmodal"))$("cmodal").hidden=true});
  $("cq").addEventListener("input",showCat);$("cc").addEventListener("change",showCat);
+ $("cImp").onclick=async function(){
+  var n=0;try{var arr=await window.store.list();for(var i=0;i<arr.length;i++){var j=await window.store.load(arr[i].id),d=j.data||{};var l=d.items||[];if(d.secs)["acc","iron","inst"].forEach(function(k){l=l.concat(d.secs[k]||[])});n+=learnList(l)}}catch(e){}
+  if(n){fillDL();catSave();showCat()}$("cmsg").textContent=n?("تمت إضافة/تحديث "+n+" صنف من الفواتير المحفوظة ✓"):"ما في أصناف جديدة بالفواتير المحفوظة.";
+ };
  $("cnAdd").onclick=function(){
   var n=$("cnN").value.trim();if(!n){$("cmsg").textContent="اكتب اسم الصنف.";return}
   var m=catFind(n);if(m){m.p=$("cnP").value;$("cmsg").textContent="تم تحديث سعر الصنف الموجود."}
@@ -604,7 +679,7 @@ function previewM(){
  var any=false;pays.forEach(function(p){if(num(p.a)){any=true;line("دفعة"+(p.d?" ("+p.d+")":"")+(p.n?" — "+p.n:""),"-"+mm(num(p.a)),"pay")}});
  if(any)line("إجمالي الدفعات","-"+mm(paid));
  line("المتبقي",mm(net-paid),"big");
- var aw2=amountWords(net,$("mcur").value);$("pmWords").textContent="";if(aw2){var sp2=document.createElement("span");sp2.textContent="المبلغ بالحروف: ";$("pmWords").append(sp2,document.createTextNode(aw2))}
+ var aw2=amountWords(Math.max(0,net-paid),$("mcur").value);$("pmWords").textContent="";if(aw2){var sp2=document.createElement("span");sp2.textContent="المبلغ المتبقي بالحروف: ";$("pmWords").append(sp2,document.createTextNode(aw2))}
  var nt=$("mnotes").value.trim();$("pmNotes").textContent="";
  if(nt){var b=document.createElement("b");b.textContent="ملاحظات\n";$("pmNotes").append(b,document.createTextNode(nt))}
  var f=$("pmFoot");f.textContent="";
@@ -626,7 +701,7 @@ async function saveCurrentM(quiet){
  var tot=$("pmSum").lastChild?$("pmSum").lastChild.lastChild.textContent:"";
  try{await window.store.save(no,{data:getStateM(),meta:{kind:"ms",no:no,cust:$("mcust").value,date:$("mdate").value,total:tot}});if(!quiet)mmsg("تم حفظ الفاتورة "+no+" ✓");return true}catch(e){mmsg("تعذّر الحفظ.");return false}
 }
-function learnMItems(){var ch=false;SECS.forEach(function(sc){ms[sc[0]].forEach(function(it){var n=(it.n||"").trim();if(n&&!catFind(n)){CAT.push({c:sc[1],n:n,p:String(it.p||"")});ch=true}})});if(ch){fillDL();catSave()}}
+function learnMItems(){learnItems()}
 function showView(v){
  var m=v==="m";$("viewU").hidden=m;$("viewM").hidden=!m;
  $("tabU").classList.toggle("on",!m);$("tabM").classList.toggle("on",m);
@@ -656,12 +731,19 @@ $("mdl").onclick=async function(){
  var btn=$("mdl");btn.disabled=true;mmsg("جاري تجهيز الملف…");
  try{
   if(!window.html2canvas||!window.jspdf)throw new Error("lib");
-  var blob=await makePdf([$("minv")]);
+  var blob=await makePdf([$("minv")],pgN("mpgSel"));
   var name=($("mno").value||"invoice").replace(/[^\w\-]+/g,"_")+".pdf";
   await deliver(blob,name);mmsg("تم تجهيز الملف ✓");await saveCurrentM(true);
  }catch(e){mmsg(e&&e.code==="declined"?"تم الإلغاء.":"تعذّر إنشاء الملف، حاول مرة ثانية.")}
  btn.disabled=false;fit();
 };
+$("dlImg").onclick=function(){imgBtn($("dlImg"),$("inv"),$("no").value||"invoice",msg,function(){return HAS?saveCurrent(true):0})};
+$("dlImgW").onclick=function(){imgBtn($("dlImgW"),$("war"),($("no").value||"invoice")+"_warranty",msg)};
+$("mdlImg").onclick=function(){imgBtn($("mdlImg"),$("minv"),$("mno").value||"invoice",mmsg,function(){return saveCurrentM(true)})};
+function prnRun(btn,els,n,out){btn.disabled=true;out("جاري تجهيز الطباعة…");
+ printPages(els,n).then(function(){out("")}).catch(function(){out("تعذّرت الطباعة.")}).then(function(){btn.disabled=false;fit()})}
+$("prn").onclick=function(){prnRun($("prn"),[$("inv"),$("war")],pgN("pgSel"),msg)};
+$("mprn").onclick=function(){prnRun($("mprn"),[$("minv")],pgN("mpgSel"),mmsg)};
 function initM(){
  $("mdate").value=todayStr();$("mno").value="MS-0001";renderM();previewM();defaultsM=getStateM();
  nextNo("MS").then(function(n){$("mno").value=n;defaultsM.mno=n;previewM()});
