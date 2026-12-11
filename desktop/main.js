@@ -3,9 +3,11 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) { app.quit(); }
 const path = require("path");
 const fs = require("fs");
+const PKG = require("./package.json");
+const IS_TEST = PKG.channel === "test";
 const EXT = ".uinv";
 function dir() {
-  const d = path.join(app.getPath("documents"), "Unipower Invoices");
+  const d = path.join(app.getPath("documents"), IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
   fs.mkdirSync(d, { recursive: true });
   return d;
 }
@@ -38,12 +40,37 @@ const stampFile = () => path.join(dir(), "_stamp.json");
 ipcMain.handle("stamp:get", () => { try { return JSON.parse(fs.readFileSync(stampFile(), "utf8")).data || ""; } catch (e) { return ""; } });
 ipcMain.handle("stamp:set", (e, v) => { if (v) fs.writeFileSync(stampFile(), JSON.stringify({ data: v }), "utf8"); else { try { fs.unlinkSync(stampFile()); } catch (err) {} } return true; });
 ipcMain.handle("inv:folder", () => shell.openPath(dir()));
+const solarFile = () => path.join(dir(), "_solar.json");
+ipcMain.handle("solar:get", () => { try { return fs.readFileSync(solarFile(), "utf8"); } catch (e) { return null; } });
+ipcMain.handle("solar:set", (e, t) => { fs.writeFileSync(solarFile(), String(t), "utf8"); return true; });
+const outDir = () => { const d = path.join(dir(), "Exports"); fs.mkdirSync(d, { recursive: true }); return d; };
+const cleanName = (n) => String(n || "file").replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 100) || "file";
+ipcMain.handle("file:save", async (e, name, bytes, open) => {
+  const p = path.join(outDir(), cleanName(name));
+  fs.writeFileSync(p, Buffer.from(bytes));
+  if (open) await shell.openPath(p);
+  return p;
+});
+ipcMain.handle("report:pdf", async (e, html, name) => {
+  const tmp = path.join(app.getPath("temp"), "unipower-report-" + Date.now() + ".html");
+  fs.writeFileSync(tmp, html, "utf8");
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  try {
+    await w.loadFile(tmp);
+    await new Promise((r) => setTimeout(r, 900));
+    const pdf = await w.webContents.printToPDF({ pageSize: "A4", printBackground: true, preferCSSPageSize: true });
+    const out = path.join(outDir(), cleanName(name.charAt(0) === "@" ? name.slice(1) : "تقرير " + name) + ".pdf");
+    fs.writeFileSync(out, pdf);
+    await shell.openPath(out);
+    return out;
+  } finally { try { w.destroy(); } catch (x) {} try { fs.unlinkSync(tmp); } catch (x) {} }
+});
 
 let win = null;
 const send = (d) => { try { if (win && !win.isDestroyed()) win.webContents.send("upd:state", d); } catch (e) {} };
 let updater = null;
 function setupUpdater() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || IS_TEST) return;
   try {
     updater = require("electron-updater").autoUpdater;
     updater.autoDownload = true;
@@ -82,14 +109,14 @@ function createSplash() {
     icon: path.join(__dirname, "assets", "icon.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  splash.loadFile("splash.html", { query: { v: app.getVersion() } });
+  splash.loadFile("splash.html", { query: { v: app.getVersion(), t: IS_TEST ? "1" : "" } });
   splash.once("ready-to-show", () => { splashAt = Date.now(); splash.show(); tryReveal(); });
   splash.on("closed", () => { splash = null; });
 }
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600, show: false,
-    title: "يوني بور",
+    title: IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
     icon: path.join(__dirname, "assets", "icon.png"),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") }

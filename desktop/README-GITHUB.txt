@@ -1,3 +1,4 @@
-Workflow file: copy build-windows.yml content into  .github/workflows/build-windows.yml  (create via GitHub web).
-Test release: tag v1.3.0-beta.1 -> published as Pre-release (only beta installs see it).
-Stable release: tag v1.3.0 -> everyone updates.
+تحديث رسمي 1.4.0 (يوني بور)
+1) في مستودع GitHub: احذف مجلد desktop القديم وارفع هذا المجلد بدله (أو استبدل الملفات داخله).
+2) ملف .github/workflows/build-windows.yml بيضل كما هو (النسخة الموجودة صحيحة).
+3) أنشئ Release جديد بالوسم v1.4.0 (لازم أكبر من v1.3.1) واضغط Publish release.

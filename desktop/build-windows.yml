@@ -24,7 +24,7 @@ jobs:
       - name: Build installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --x64 --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }} -c.publish.releaseType=${{ contains(github.ref_name, '-beta') && 'prerelease' || 'release' }}
+        run: npx electron-builder --win nsis --x64 --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
       - uses: actions/upload-artifact@v4
         with:
           name: UniPower-Windows
