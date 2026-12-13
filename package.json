@@ -1,6 +1,6 @@
 {
   "name": "unipower-invoice-android",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "scripts": { "sync": "npx cap sync android" },
   "dependencies": {
