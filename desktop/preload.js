@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("store", {
   stampSet: (v) => ipcRenderer.invoke("stamp:set", v),
   solarGet: () => ipcRenderer.invoke("solar:get"),
   solarSet: (t) => ipcRenderer.invoke("solar:set", t),
+  projGet: () => ipcRenderer.invoke("proj:get"),
+  projSet: (t) => ipcRenderer.invoke("proj:set", t),
   fileSave: (name, bytes, open) => ipcRenderer.invoke("file:save", name, bytes, open),
   reportPdf: (html, name) => ipcRenderer.invoke("report:pdf", html, name),
   openFolder: () => ipcRenderer.invoke("inv:folder"),

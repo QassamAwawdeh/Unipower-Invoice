@@ -43,6 +43,9 @@ ipcMain.handle("inv:folder", () => shell.openPath(dir()));
 const solarFile = () => path.join(dir(), "_solar.json");
 ipcMain.handle("solar:get", () => { try { return fs.readFileSync(solarFile(), "utf8"); } catch (e) { return null; } });
 ipcMain.handle("solar:set", (e, t) => { fs.writeFileSync(solarFile(), String(t), "utf8"); return true; });
+const projFile = () => path.join(dir(), "_projects.json");
+ipcMain.handle("proj:get", () => { try { return fs.readFileSync(projFile(), "utf8"); } catch (e) { return null; } });
+ipcMain.handle("proj:set", (e, t) => { fs.writeFileSync(projFile(), String(t), "utf8"); return true; });
 const outDir = () => { const d = path.join(dir(), "Exports"); fs.mkdirSync(d, { recursive: true }); return d; };
 const cleanName = (n) => String(n || "file").replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 100) || "file";
 ipcMain.handle("file:save", async (e, name, bytes, open) => {
