@@ -1,7 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("store", {
   list: () => ipcRenderer.invoke("inv:list"),
-  save: (id, payload) => ipcRenderer.invoke("inv:save", id, payload),
+  save: (id, payload, opts) => ipcRenderer.invoke("inv:save", id, payload, opts),
+  scan: () => ipcRenderer.invoke("inv:scan"),
+  snapSave: (t) => ipcRenderer.invoke("snap:save", t),
   load: (id) => ipcRenderer.invoke("inv:load", id),
   remove: (id) => ipcRenderer.invoke("inv:remove", id),
   catGet: () => ipcRenderer.invoke("cat:get"),
@@ -16,6 +18,10 @@ contextBridge.exposeInMainWorld("store", {
   reportPdf: (html, name) => ipcRenderer.invoke("report:pdf", html, name),
   openFolder: () => ipcRenderer.invoke("inv:folder"),
   appVersion: () => ipcRenderer.invoke("app:version"),
+  secureGet: (k) => ipcRenderer.invoke("sec:get", k),
+  secureSet: (k, v) => ipcRenderer.invoke("sec:set", k, v),
+  secureDel: (k) => ipcRenderer.invoke("sec:del", k),
+  deviceInfo: () => ipcRenderer.invoke("dev:info"),
   checkUpdate: () => ipcRenderer.invoke("upd:check"),
   installUpdate: () => ipcRenderer.invoke("upd:install"),
   onUpdate: (cb) => ipcRenderer.on("upd:state", (e, d) => cb(d))

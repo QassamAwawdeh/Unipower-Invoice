@@ -1,34 +1,54 @@
-const { app, BrowserWindow, Menu, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, shell, safeStorage } = require("electron");
+const os = require("os");
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) { app.quit(); }
 const path = require("path");
 const fs = require("fs");
 const PKG = require("./package.json");
-const IS_TEST = PKG.channel === "test";
+const IS_TEST = PKG.channel === "test" || PKG.channel === "test3" || PKG.channel === "test4" || PKG.channel === "test5";
+const IS_TEST5 = PKG.channel === "test5";
+const IS_TEST3 = PKG.channel === "test3";
+const IS_TEST4 = PKG.channel === "test4";
 const EXT = ".uinv";
 function dir() {
-  const d = path.join(app.getPath("documents"), IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
+  const d = path.join(app.getPath("documents"), IS_TEST5 ? "UniPower Test5 Data" : IS_TEST4 ? "UniPower Test4 Data" : IS_TEST3 ? "UniPower Test3 Data" : IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
   fs.mkdirSync(d, { recursive: true });
   return d;
 }
 const safe = (id) => String(id).replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 80) || "invoice";
 const file = (id) => path.join(dir(), safe(id) + EXT);
 
-ipcMain.handle("inv:list", () => {
-  const out = [];
+function scanInvoices() {
+  const items = [], bad = [];
   for (const f of fs.readdirSync(dir())) {
     if (!f.endsWith(EXT)) continue;
     try {
       const j = JSON.parse(fs.readFileSync(path.join(dir(), f), "utf8"));
-      out.push({ id: j.id || f.slice(0, -EXT.length), meta: j.meta || {}, savedAt: j.savedAt || 0 });
-    } catch (e) {}
+      items.push({ id: f.slice(0, -EXT.length), meta: j.meta || {}, savedAt: j.savedAt || 0 });
+    } catch (e) { bad.push(f); }
   }
-  return out.sort((a, b) => b.savedAt - a.savedAt);
-});
-ipcMain.handle("inv:save", (e, id, payload) => {
-  const sid = safe(id);
-  const body = { format: "unipower-invoice", version: 1, id: sid, savedAt: Date.now(), meta: payload.meta, data: payload.data };
-  fs.writeFileSync(file(sid), JSON.stringify(body, null, 2), "utf8");
+  items.sort((a, b) => b.savedAt - a.savedAt);
+  return { items, bad };
+}
+ipcMain.handle("inv:list", () => scanInvoices().items);
+ipcMain.handle("inv:scan", () => scanInvoices());
+// storage key: sanitized number; if another document already owns that file name, use a numbered suffix
+function resolveKey(id) {
+  const raw = String(id), base = safe(raw);
+  for (let k = 1; k < 200; k++) {
+    const s = k === 1 ? base : base + "-" + k, f = file(s);
+    if (!fs.existsSync(f)) return s;
+    try { const j = JSON.parse(fs.readFileSync(f, "utf8")); const src = j.srcId != null ? String(j.srcId) : String(j.id != null ? j.id : s); if (src === raw || (j.srcId == null && s === raw)) return s; } catch (e) {}
+  }
+  return base + "-" + Date.now();
+}
+function writeAtomic(f, text) { const tmp = f + ".tmp"; fs.writeFileSync(tmp, text, "utf8"); fs.renameSync(tmp, f); }
+ipcMain.handle("inv:save", (e, id, payload, opts) => {
+  const sid = opts && opts.key ? safe(opts.key) : resolveKey(id);
+  const body = { format: "unipower-invoice", version: 1, id: sid, srcId: String(id), savedAt: Date.now(), meta: payload.meta, data: payload.data };
+  writeAtomic(file(sid), JSON.stringify(body, null, 2));
+  const back = JSON.parse(fs.readFileSync(file(sid), "utf8"));
+  if (back.savedAt !== body.savedAt) throw new Error("verify failed");
   return sid;
 });
 ipcMain.handle("inv:load", (e, id) => JSON.parse(fs.readFileSync(file(id), "utf8")));
@@ -41,11 +61,13 @@ ipcMain.handle("stamp:get", () => { try { return JSON.parse(fs.readFileSync(stam
 ipcMain.handle("stamp:set", (e, v) => { if (v) fs.writeFileSync(stampFile(), JSON.stringify({ data: v }), "utf8"); else { try { fs.unlinkSync(stampFile()); } catch (err) {} } return true; });
 ipcMain.handle("inv:folder", () => shell.openPath(dir()));
 const solarFile = () => path.join(dir(), "_solar.json");
-ipcMain.handle("solar:get", () => { try { return fs.readFileSync(solarFile(), "utf8"); } catch (e) { return null; } });
-ipcMain.handle("solar:set", (e, t) => { fs.writeFileSync(solarFile(), String(t), "utf8"); return true; });
+// "" = no file yet (new install); throws on a real read error so the page does not start an empty store over real data
+ipcMain.handle("solar:get", () => { if (!fs.existsSync(solarFile())) return ""; return fs.readFileSync(solarFile(), "utf8"); });
+ipcMain.handle("solar:set", (e, t) => { const s = String(t); JSON.parse(s); writeAtomic(solarFile(), s); return true; });
+ipcMain.handle("snap:save", (e, text) => { const d = path.join(dir(), "Restore-Backups"); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, "before-restore-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json"); fs.writeFileSync(f, String(text), "utf8"); return f; });
 const projFile = () => path.join(dir(), "_projects.json");
 ipcMain.handle("proj:get", () => { try { return fs.readFileSync(projFile(), "utf8"); } catch (e) { return null; } });
-ipcMain.handle("proj:set", (e, t) => { fs.writeFileSync(projFile(), String(t), "utf8"); return true; });
+ipcMain.handle("proj:set", (e, t) => { writeAtomic(projFile(), String(t)); return true; });
 const outDir = () => { const d = path.join(dir(), "Exports"); fs.mkdirSync(d, { recursive: true }); return d; };
 const cleanName = (n) => String(n || "file").replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 100) || "file";
 ipcMain.handle("file:save", async (e, name, bytes, open) => {
@@ -88,11 +110,19 @@ function setupUpdater() {
   } catch (e) { updater = null; }
 }
 ipcMain.handle("app:version", () => app.getVersion());
+// تخزين آمن لجلسة الدخول: مشفّر بمفتاح نظام التشغيل (DPAPI على ويندوز). لا تُحفظ كلمات المرور إطلاقاً.
+const secDir = () => { const d = path.join(app.getPath("userData"), "secure"); fs.mkdirSync(d, { recursive: true }); return d; };
+const secFile = (k) => path.join(secDir(), String(k).replace(/[^a-z0-9_-]/gi, "_").slice(0, 40) + ".bin");
+ipcMain.handle("sec:get", (e, k) => { try { const b = fs.readFileSync(secFile(k)); return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null; } catch (err) { return null; } });
+ipcMain.handle("sec:set", (e, k, v) => { if (!safeStorage.isEncryptionAvailable()) throw new Error("secure storage unavailable"); writeAtomicBuf(secFile(k), safeStorage.encryptString(String(v))); return true; });
+ipcMain.handle("sec:del", (e, k) => { try { fs.unlinkSync(secFile(k)); } catch (err) {} return true; });
+ipcMain.handle("dev:info", () => ({ hostname: os.hostname(), platform: process.platform === "win32" ? "windows" : process.platform, version: app.getVersion(), channel: PKG.channel || "stable" }));
+function writeAtomicBuf(f, buf) { const tmp = f + ".tmp"; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, f); }
 ipcMain.handle("upd:check", async () => { if (!updater) return "dev"; try { await updater.checkForUpdates(); return "ok"; } catch (e) { send({ state: "error" }); return "error"; } });
 ipcMain.handle("upd:install", () => { if (updater) updater.quitAndInstall(true, true); });
 
 let splash = null, mainReady = false, splashAt = 0, shown = false;
-const SPLASH_MS = 3600;
+const SPLASH_MS = 700;
 function revealMain() {
   if (shown || !win || win.isDestroyed()) return;
   shown = true;
@@ -119,7 +149,7 @@ function createSplash() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600, show: false,
-    title: IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
+    title: IS_TEST5 ? "يوني بور 2.0 — نسخة تجريبية 5 (الحسابات والصلاحيات)" : IS_TEST4 ? "يوني بور — نسخة تجريبية 4 (سحابة)" : IS_TEST3 ? "يوني بور — نسخة تجريبية 3" : IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
     icon: path.join(__dirname, "assets", "icon.png"),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") }
