@@ -5,7 +5,7 @@
 var CFG=Object.assign({
   url:"https://rzqlggacbtpztwpuhvra.supabase.co",
   key:"sb_publishable_D9Ad9s7RNx2ntaP0GcIFdg_7-CHE3fo",
-  version:"2.0.0",timeout:20000
+  version:"2.0.1",timeout:20000
 },window.UNI_CLOUD_CONFIG||{});
 CFG.url=String(CFG.url).replace(/\/+$/,"").replace(/\/rest\/v1$/,"");
 
@@ -67,7 +67,15 @@ async function raw(method,path,body,token,extra){
  var j=null;if(r.status!==204){try{j=await r.json()}catch(e){}}
  return {ok:r.ok,status:r.status,json:j}}
 
+/* تنظيف الإيميل والرموز: علامات الاتجاه المخفية (LRM/RLM…) التي يضيفها ويندوز عند تبديل لغة لوحة المفاتيح أو النسخ،
+   والأرقام العربية-الهندية في رموز التأكيد */
+var HIDDEN=/[\s\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+function strip(v){return String(v==null?"":v).replace(HIDDEN,"")}
+function cleanEmail(v){return String(v==null?"":v).replace(HIDDEN,"").toLowerCase()}
+function cleanCode(v){return String(v==null?"":v).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x660)}).replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x6F0)}).replace(/\D/g,"")}
+if(typeof document!=="undefined")document.addEventListener("input",function(e){var t=e.target;if(!t||t.tagName!=="INPUT")return;
+ var em=t.type==="email",cd=t.dataset&&t.dataset.otp==="1";if(!em&&!cd)return;var v=t.value,c=em?String(v).replace(HIDDEN,""):cleanCode(v);if(c!==v){t.value=c}},true);
 function online(){return !SIM.offline&&navigator.onLine!==false}
 
-window.UniCloud={cfg:CFG,on:on,emit:emit,LS:LS,SEC:SEC,SES:SES,device:device,clientInfo:clientInfo,raw:raw,CloudError:CloudError,authError:authError,online:online,sim:SIM};
+window.UniCloud={cfg:CFG,on:on,emit:emit,LS:LS,SEC:SEC,SES:SES,device:device,clientInfo:clientInfo,raw:raw,CloudError:CloudError,authError:authError,online:online,sim:SIM,cleanEmail:cleanEmail,cleanCode:cleanCode,strip:strip};
 })();

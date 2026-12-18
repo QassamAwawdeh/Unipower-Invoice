@@ -27,16 +27,16 @@ var Auth={
  user:function(){return S&&S.user},
  strong:strong,
  signIn:async function(email,password,remember){
-  var j=await authPost("token?grant_type=password",{email:String(email||"").trim().toLowerCase(),password:password});
-  await setSession(j,remember);C.LS.set("uni_last_email",String(email||"").trim().toLowerCase());return S},
+  var j=await authPost("token?grant_type=password",{email:C.cleanEmail(email),password:password});
+  await setSession(j,remember);C.LS.set("uni_last_email",C.cleanEmail(email));return S},
  signUp:async function(email,password,meta){
   if(!strong(password))throw C.CloudError("weak_password","كلمة المرور ضعيفة: 10 أحرف على الأقل وتحتوي حروفاً وأرقاماً.");
-  var j=await authPost("signup",{email:String(email||"").trim().toLowerCase(),password:password,data:meta||{}});
+  var j=await authPost("signup",{email:C.cleanEmail(email),password:password,data:meta||{}});
   return {pendingVerification:!j.access_token,session:j.access_token?(await setSession(j,true),S):null}},
- verifyEmail:async function(email,code,remember){var j=await authPost("verify",{type:"email",email:String(email).trim().toLowerCase(),token:String(code).trim()});await setSession(j,remember);return S},
- resend:async function(email){await authPost("resend",{type:"signup",email:String(email).trim().toLowerCase()});return true},
- recover:async function(email){await authPost("recover",{email:String(email).trim().toLowerCase()});return true},
- verifyRecovery:async function(email,code){var j=await authPost("verify",{type:"recovery",email:String(email).trim().toLowerCase(),token:String(code).trim()});await setSession(j,remembered());return S},
+ verifyEmail:async function(email,code,remember){var j=await authPost("verify",{type:"email",email:C.cleanEmail(email),token:C.cleanCode(code)});await setSession(j,remember);return S},
+ resend:async function(email){await authPost("resend",{type:"signup",email:C.cleanEmail(email)});return true},
+ recover:async function(email){await authPost("recover",{email:C.cleanEmail(email)});return true},
+ verifyRecovery:async function(email,code){var j=await authPost("verify",{type:"recovery",email:C.cleanEmail(email),token:C.cleanCode(code)});await setSession(j,remembered());return S},
  setPassword:async function(pw){
   if(!strong(pw))throw C.CloudError("weak_password","كلمة المرور ضعيفة: 10 أحرف على الأقل وتحتوي حروفاً وأرقاماً.");
   var r=await C.raw("PUT","/auth/v1/user",{password:pw},await Auth.token());if(!r.ok)throw C.authError(r.json,r.status);return true},

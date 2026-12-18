@@ -27,7 +27,7 @@ var R={};
 R.loading=function(){return shell('<div class="g-center"><span class="u-spin"></span><p>جاري التحقق من الحساب…</p></div>')};
 R.login=function(){var lf=C.LS.get("uni_login_fail",{n:0,until:0});
  return shell('<h1>تسجيل الدخول</h1><p class="g-sub">ادخل بحساب الشركة.</p>'+(state.note?'<div class="g-note">'+ic("info","sm")+' '+esc(state.note)+'</div>':'')
-  +'<form id="g-login" autocomplete="on">'+field("g-email","البريد الإلكتروني","email",'autocomplete="username" dir="ltr" required value="'+esc(C.LS.get("uni_last_email",""))+'"')
+  +'<form id="g-login" autocomplete="on">'+field("g-email","البريد الإلكتروني","email",'autocomplete="username" dir="ltr" required value="'+esc(C.cleanEmail(C.LS.get("uni_last_email","")))+'"')
   +pwField("g-pw","كلمة المرور")
   +'<div class="g-row"><label class="g-chk"><input type="checkbox" id="g-rem"'+(C.LS.get("uni_remember",true)?" checked":"")+'> تذكّر تسجيل الدخول على هذا الجهاز</label><button type="button" class="g-link" data-go="forgot">نسيت كلمة المرور؟</button></div>'
   +errBox()+'<button class="pri g-btn" type="submit" id="g-go">'+ic("log-in","sm")+' تسجيل الدخول</button></form>'
@@ -46,13 +46,13 @@ R.register=function(){var inv=state.mode==="invite";
   +'<div class="g-alt"><button type="button" class="g-link" data-go="login">لدي حساب — تسجيل الدخول</button></div>',true)};
 R.verify=function(){var rec=state.purpose==="recovery";
  return shell('<h1>'+(rec?"رمز استعادة كلمة المرور":"تأكيد البريد الإلكتروني")+'</h1><p class="g-sub">أرسلنا رمزاً من 6 أرقام إلى <b dir="ltr">'+esc(state.email)+'</b>. أدخله هنا.</p>'
-  +'<form id="g-ver">'+field("v-code","الرمز","text",'inputmode="numeric" autocomplete="one-time-code" maxlength="10" dir="ltr" required class="g-otp"')
+  +'<form id="g-ver">'+field("v-code","الرمز","text",'data-otp="1" inputmode="numeric" autocomplete="one-time-code" maxlength="10" dir="ltr" required class="g-otp"')
   +(rec?'<div class="g-grid">'+pwField("v-pw","كلمة المرور الجديدة","new-password")+pwField("v-pw2","تأكيد كلمة المرور","new-password")+'</div><p class="g-hint">10 أحرف على الأقل، وتحتوي حروفاً وأرقاماً.</p>':'')
   +errBox()+'<button class="pri g-btn" type="submit" id="v-go">'+ic("circle-check","sm")+' '+(rec?"تغيير كلمة المرور والدخول":"تأكيد")+'</button></form>'
   +'<div class="g-alt"><button type="button" class="g-link" id="v-resend">إعادة إرسال الرمز</button><button type="button" class="g-link" data-go="login">رجوع لتسجيل الدخول</button></div>'
   +'<p class="g-hint">إذا كان البريد مسجلاً مسبقاً فلن يصلك رمز جديد؛ سجّل الدخول مباشرة أو استخدم «نسيت كلمة المرور».</p>')};
 R.forgot=function(){return shell('<h1>نسيت كلمة المرور</h1><p class="g-sub">أدخل بريدك وسيصلك رمز لاستعادة كلمة المرور إن كان الحساب موجوداً.</p>'
-  +'<form id="g-fg">'+field("f-email","البريد الإلكتروني","email",'dir="ltr" required value="'+esc(C.LS.get("uni_last_email",""))+'"')+errBox()
+  +'<form id="g-fg">'+field("f-email","البريد الإلكتروني","email",'dir="ltr" required value="'+esc(C.cleanEmail(C.LS.get("uni_last_email","")))+'"')+errBox()
   +'<button class="pri g-btn" type="submit" id="f-go">'+ic("key-round","sm")+' إرسال الرمز</button></form><div class="g-alt"><button type="button" class="g-link" data-go="login">رجوع</button></div>')};
 R.join=function(){var u=A.user()||{},inv=state.mode==="invite",pr=Object.assign({},(O.context()&&O.context().profile)||{},state.prefill||{});
  return shell('<h1>الانضمام إلى الشركة</h1><p class="g-sub">حسابك مؤكد (<b dir="ltr">'+esc(u.email)+'</b>) لكنه غير مرتبط بأي شركة بعد.</p>'
