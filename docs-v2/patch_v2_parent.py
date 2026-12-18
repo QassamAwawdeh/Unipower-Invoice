@@ -32,5 +32,24 @@ R(' pre=pre||"UP";var mx=0,re=new RegExp("^"+pre+"-(\\\\d+)$","i");\n try{(await
   ' pre=pre||"UP";var mx=0,re=new RegExp("^"+pre+"-(\\\\d+)$","i");\n try{(await window.store.list()).forEach(function(r){var m=re.exec(r.id);if(m)mx=Math.max(mx,parseInt(m[1],10))})}catch(e){}\n if(window.UniSync&&window.UniSync.active()){try{return await window.UniSync.nextNo(pre,mx)}catch(e){}}\n return pre+"-"+String(mx+1).padStart(4,"0");')
 # المستندات المفتوحة في المحرر + تحديثها عند إعادة الترقيم من الخادم
 R('get curProj(){return curProj}};','get curProj(){return curProj},openKeys:function(){return {u:curId,m:curIdM}},onRenumber:function(oldK,newK,no){if(curId===oldK){curId=newK;curNo=no;$("no").value=no;preview()}if(curIdM===oldK){curIdM=newK;curNoM=no;$("mno").value=no;previewM()}if(PR.map[oldK]!==undefined){PR.map[newK]=PR.map[oldK];delete PR.map[oldK]}}};')
+
+# ---------- المطالبات المالية والأجهزة والكفالات ----------
+R('<script src="services/sync.js" defer></script>','<script src="services/sync.js" defer></script>\n<script src="claims/core.js" defer></script>\n<script src="claims/store.js" defer></script>\n<script src="claims/doc.js" defer></script>\n<script src="claims/ui.js" defer></script>')
+R('<div class="wrap" id="viewMe" hidden></div>','<div class="wrap" id="viewMe" hidden></div><div class="wrap cl-wrap" id="viewClaims" hidden></div>')
+R('av=v==="adm"||v==="me";$("viewH").hidden=!hv;$("viewSet").hidden=!sv2;$("viewAdm").hidden=v!=="adm";$("viewMe").hidden=v!=="me";','av=v==="adm"||v==="me"||v==="cl";$("viewH").hidden=!hv;$("viewSet").hidden=!sv2;$("viewAdm").hidden=v!=="adm";$("viewMe").hidden=v!=="me";$("viewClaims").hidden=v!=="cl";')
+# القائمة الجانبية: بعد المشاريع
+R('<span class="sb-t">إدارة الأصناف</span></button><button class="sb-i" type="button" data-go="admin"','<span class="sb-t">إدارة الأصناف</span></button><button class="sb-i" type="button" data-go="claims" title="المطالبات المالية" aria-label="المطالبات المالية"><svg class="u-ic" viewBox="0 0 24 24" data-i="file-badge"></svg><span class="sb-t">المطالبات المالية</span></button><button class="sb-i" type="button" data-go="admin"')
+R('<button type="button" data-go="admin" hidden><svg class="u-ic"','<button type="button" data-go="claims"><svg class="u-ic" viewBox="0 0 24 24" data-i="file-badge"></svg>المطالبات المالية</button><button type="button" data-go="admin" hidden><svg class="u-ic"')
+# المشروع: زر وتبويبان
+R('<button data-a="nsol">☀️ منصة</button>\')+\'</div>\';','<button data-a="nsol">☀️ منصة</button>\'+(window.uiClaims?window.uiClaims.projectBtn(pid):""))+\'</div>\';')
+R('["set","تصفية الحساب"]];','["set","تصفية الحساب"]].concat(window.uiClaims?window.uiClaims.projectTabs():[]);')
+R('else h+=secSet(p,d,s);','else if(sec==="claims")h+=(window.uiClaims?window.uiClaims.projectTab(p,s):"");else if(sec==="equip")h+=(window.uiClaims?window.uiClaims.projectEquip(p):"");else h+=secSet(p,d,s);')
+# محررات الفواتير: زر «مطالبة مالية»
+R('<button id="toInv" type="button" style="display:none">🔁 تحويل عرض السعر إلى فاتورة</button>','<button id="toInv" type="button" style="display:none">🔁 تحويل عرض السعر إلى فاتورة</button><button type="button" data-clfrom="u" title="إنشاء مطالبة مالية من هذا المستند">🧾 مطالبة مالية</button>')
+R('<button id="mdlImg" type="button">🖼 تحميل الفاتورة كصورة</button></div>','<button id="mdlImg" type="button">🖼 تحميل الفاتورة كصورة</button><button type="button" data-clfrom="m" title="إنشاء مطالبة مالية من هذه الفاتورة">🧾 مطالبة مالية</button></div>')
+R('openKeys:function(){return {u:curId,m:curIdM}},','openKeys:function(){return {u:curId,m:curIdM}},getEdit:function(k){return k==="m"?{key:curIdM,no:$("mno").value}:{key:curId,no:$("no").value}},nextNo:nextNo,amountWords:amountWords,')
+# النسخ الاحتياطي يشمل المطالبات والأجهزة والكفالات
+R('var pack={format:"unipower-backup",version:2,exportedAt:new Date().toISOString(),invoices:inv,items:CAT,stamp:STAMP,projects:PR,solar:solar};','var pack={format:"unipower-backup",version:2,exportedAt:new Date().toISOString(),invoices:inv,items:CAT,stamp:STAMP,projects:PR,solar:solar,claims:window.ClaimsStore&&window.ClaimsStore.ready()?window.ClaimsStore.data():null};')
+R(' var addP=0;if(pm){',' var clR=window.ClaimsStore&&pack.claims?window.ClaimsStore.mergeBackup(pack.claims):null;if(clR&&(clR.added||clR.kept))setTimeout(function(){if(window.uiToast)window.uiToast("المطالبات: أُضيف "+clR.added+(clR.kept?" — وأُبقيت "+clR.kept+" مطالبة محلية كما هي (لا استبدال صامت)":""),"info",7000)},800);\n var addP=0;if(pm){')
 open(P,'w',encoding='utf8').write(s)
 print('v2 parent patch; missing:',miss)

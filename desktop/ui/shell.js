@@ -72,9 +72,9 @@ window.uiConfirm=function(msg,o){o=o||{};
 window.uiBusy=function(t){var b=$("u-busy");if(!b)return;if(t===false){b.hidden=true;return}$("u-busy-t").textContent=t||"جاري العمل…";b.hidden=false};
 
 /* ---------- التنقل ---------- */
-var V2K={h:"home",p:"proj",l:"ledger",u:"sales",m:"ms",s:"solar",set:"settings",adm:"admin",me:"me"};
-var TT={h:["الرئيسية",""],p:["المشاريع","العملاء والمستندات والحسابات"],l:["السجل المالي","حصص الأرباح والمستردات والمقبوضات"],u:["فواتير البيع وعروض الأسعار","المدخلات يميناً والمعاينة يساراً"],m:["فواتير المصانعة","المدخلات يميناً والمعاينة يساراً"],s:["مصمم المنصات","تصميم ثلاثي الأبعاد وفحص إنشائي"],set:["الإعدادات",""],adm:["الإدارة","الموظفون والصلاحيات وسجل النشاطات"],me:["الملف الشخصي","حسابي وأجهزتي وصلاحياتي"]};
-var MORE=["ledger","ms","saved","cat","settings","about","admin","me"];
+var V2K={h:"home",p:"proj",l:"ledger",u:"sales",m:"ms",s:"solar",set:"settings",adm:"admin",me:"me",cl:"claims"};
+var TT={cl:["المطالبات المالية","Financial Claims — التحصيل والأجهزة والكفالات"],h:["الرئيسية",""],p:["المشاريع","العملاء والمستندات والحسابات"],l:["السجل المالي","حصص الأرباح والمستردات والمقبوضات"],u:["فواتير البيع وعروض الأسعار","المدخلات يميناً والمعاينة يساراً"],m:["فواتير المصانعة","المدخلات يميناً والمعاينة يساراً"],s:["مصمم المنصات","تصميم ثلاثي الأبعاد وفحص إنشائي"],set:["الإعدادات",""],adm:["الإدارة","الموظفون والصلاحيات وسجل النشاطات"],me:["الملف الشخصي","حسابي وأجهزتي وصلاحياتي"]};
+var MORE=["claims","ledger","ms","saved","cat","settings","about","admin","me"];
 var curV="";
 function openMore(){var m=$("u-more");if(m)m.hidden=false}
 function closeMore(){var m=$("u-more");if(m)m.hidden=true}
@@ -86,6 +86,7 @@ function go(k){closeMore();var u=U();
   case "settings":if(u){SETSEC=SETSEC==="about"?"theme":SETSEC;u.showView("set")}break;
   case "about":if(u){SETSEC="about";u.showView("set")}break;
   case "admin":if(u)u.showView("adm");break;
+  case "claims":if(u)u.showView("cl");break;
   case "me":if(u)u.showView("me");break;
   case "cloud":if(u){SETSEC="cloud";u.showView("set");if(window.uiSync)window.uiSync.render($("sCloud"))}break;case "more":openMore();break}}
 window.uiGo=go;
@@ -94,7 +95,7 @@ window.uiOnView=function(v){curV=v;var k=V2K[v]||"";
   if(b.dataset.go==="more"&&b.closest("#u-bot"))on=MORE.indexOf(k)>=0;
   b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
  var t=TT[v]||["",""];$("u-ttl").textContent=t[0];$("u-sub").textContent=t[1];document.body.setAttribute("data-view",v);
- var el={h:"viewH",p:"viewP",l:"viewL",u:"viewU",m:"viewM",s:"viewS",set:"viewSet",adm:"viewAdm",me:"viewMe"}[v];el=el&&$(el);
+ var el={h:"viewH",p:"viewP",l:"viewL",u:"viewU",m:"viewM",s:"viewS",set:"viewSet",adm:"viewAdm",me:"viewMe",cl:"viewClaims"}[v];el=el&&$(el);
  if(el&&!matchMedia("(prefers-reduced-motion: reduce)").matches){el.classList.remove("u-anim");void el.offsetWidth;el.classList.add("u-anim")}
  var mv=$("u-view");if(mv)mv.scrollTop=0;
  if(v==="h")renderHome();if(v==="set")renderSettings();if(v==="u"||v==="m")setTimeout(updSum,0);
@@ -164,7 +165,7 @@ async function renderHome(){var host=$("viewH");if(!host)return;var u=U(),tk=++h
   r.p.exp.forEach(function(x){var m=String(x.d||"").slice(0,7);if(!/^\d{4}-\d{2}$/.test(m))return;var o=a.mon[m]||(a.mon[m]={s:0,p:0});o.p-=num(x.a)})});
  var curs=Object.keys(by).sort(function(x,y){return by[y].n-by[x].n}),sel=LS.get("uni_dcur","");if(curs.indexOf(sel)<0)sel=curs[0]||"";var A=by[sel];
  var h=bannerHtml();
- h+='<div class="u-qa">'+[["pri","pnew","folder-plus","مشروع جديد"],["","inv","receipt","فاتورة بيع"],["","qt","file-pen-line","عرض سعر"],["","ms","hammer","فاتورة مصانعة"],["","sol","solar-panel","تصميم منصة"]].map(function(x){return '<button type="button" class="'+x[0]+'" data-qa="'+x[1]+'">'+ic("plus","sm")+ic(x[2])+x[3]+'</button>'}).join("")+'</div>';
+ h+='<div class="u-qa">'+[["pri","pnew","folder-plus","مشروع جديد"],["","inv","receipt","فاتورة بيع"],["","qt","file-pen-line","عرض سعر"],["","ms","hammer","فاتورة مصانعة"],["","sol","solar-panel","تصميم منصة"]].concat(window.uiClaims?[["","claim","file-badge","مطالبة مالية"]]:[]).map(function(x){return '<button type="button" class="'+x[0]+'" data-qa="'+x[1]+'">'+ic("plus","sm")+ic(x[2])+x[3]+'</button>'}).join("")+'</div>';
  if(curs.length>1)h+='<div class="u-curbar"><span>'+ic("banknote","sm")+' الأرقام بعملة:</span><div class="u-seg" role="group" aria-label="اختيار العملة">'+curs.map(function(c){return '<button type="button" data-cur="'+esc(c)+'" class="'+(c===sel?"on":"")+'">'+esc(c)+' <small>('+by[c].n+')</small></button>'}).join("")+'</div><small class="u-muted">لا تُجمع العملات المختلفة معاً.</small></div>';
  var cs=esc(sel);
  function K(icon,t,v,sub,o,cls){return '<div class="u-kpi"><div class="k-h"><span class="ki'+(o?" o":"")+'">'+ic(icon,"sm")+'</span>'+t+'</div><div class="k-v'+(cls?" "+cls:"")+'">'+v+'</div><div class="k-s">'+(sub||"&nbsp;")+'</div></div>'}
@@ -306,7 +307,7 @@ function boot(){
  ["viewU","viewM"].forEach(function(id){var v=$(id);if(v){v.addEventListener("input",sumSoon);v.addEventListener("change",sumSoon);v.addEventListener("click",sumSoon)}});
  ["pv","mpv"].forEach(function(id){var p=$(id);if(p&&window.MutationObserver)new MutationObserver(sumSoon).observe(p,{childList:true,subtree:true,characterData:true})});
  window.addEventListener("resize",function(){if(window.innerWidth>1180)document.body.classList.remove("sb-open")});
- var VS={viewH:"h",viewP:"p",viewL:"l",viewU:"u",viewM:"m",viewS:"s",viewSet:"set",viewAdm:"adm",viewMe:"me"},vis=null;Object.keys(VS).forEach(function(id){var e=$(id);if(e&&!e.hidden&&!vis)vis=VS[id]});
+ var VS={viewH:"h",viewP:"p",viewL:"l",viewU:"u",viewM:"m",viewS:"s",viewSet:"set",viewAdm:"adm",viewMe:"me",viewClaims:"cl"},vis=null;Object.keys(VS).forEach(function(id){var e=$(id);if(e&&!e.hidden&&!vis)vis=VS[id]});
  if(U()&&vis)window.uiOnView(vis);else if(!U())renderHome();
  var tries=0,iv=setInterval(function(){if(U()||++tries>100){clearInterval(iv);if(U()&&!$("viewH").hidden)window.uiOnView("h")}},50);
  if(window.uIconize)window.uIconize(document.body)}

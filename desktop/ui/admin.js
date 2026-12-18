@@ -15,15 +15,15 @@ function stBadge(s){var x=ST[s]||["","info",s];return '<span class="u-badge '+x[
 function errText(e){return (e&&e.message)||"تعذّرت العملية"}
 
 /* ---------- إظهار الأقسام حسب الصلاحيات ---------- */
-var NAVPERM={proj:["projects.view"],ledger:["finance.view"],sales:["invoices.view"],ms:["invoices.view"],solar:["solar.view"],saved:["invoices.view"],cat:["invoices.edit","settings.manage"],admin:["users.view","audit.view","organization.manage","users.invite"]};
-var VIEWKEY={p:"proj",l:"ledger",u:"sales",m:"ms",s:"solar",adm:"admin"};
+var NAVPERM={proj:["projects.view"],ledger:["finance.view"],sales:["invoices.view"],ms:["invoices.view"],solar:["solar.view"],saved:["invoices.view"],cat:["invoices.edit","settings.manage"],admin:["users.view","audit.view","organization.manage","users.invite"],claims:["claims.view","equipment.view"]};
+var VIEWKEY={p:"proj",l:"ledger",u:"sales",m:"ms",s:"solar",adm:"admin",cl:"claims"};
 function allowed(k){var ps=NAVPERM[k];if(!ps)return true;if(!O.active())return false;return P.any(ps)}
 window.uiCanView=function(v){if(!window.uiGate||!window.uiGate.isUnlocked())return true;var k=VIEWKEY[v];if(k&&!allowed(k)){toast("ليست لديك صلاحية لهذا القسم","warn");return false}return true};
 function applyPerms(){
  document.querySelectorAll("[data-go]").forEach(function(b){var k=b.dataset.go;if(NAVPERM[k])b.hidden=!allowed(k)});
  var B=document.body;B.classList.toggle("perm-no-finance",!P.can("finance.view"));B.classList.toggle("perm-no-profit",!P.can("finance.view_profit"));
  B.classList.toggle("perm-no-costs",!P.can("finance.view_costs"));B.classList.toggle("perm-no-invoices",!P.can("invoices.view"));
- ["invoices.create","projects.create","solar.create","settings.manage","backup.create","backup.restore"].forEach(function(k){B.classList.toggle("perm-no-"+k.replace(".","-"),!P.can(k))});
+ ["invoices.create","projects.create","solar.create","settings.manage","backup.create","backup.restore","claims.create"].forEach(function(k){B.classList.toggle("perm-no-"+k.replace(".","-"),!P.can(k))});
  B.classList.toggle("perm-no-backup",!P.any(["backup.create","backup.restore"]));fixSetSec();
  var cur=window.UNI&&window.UNI.curView;if(cur&&VIEWKEY[cur]&&!allowed(VIEWKEY[cur])&&window.uiGo)window.uiGo("home");
  paintUser()}
@@ -253,8 +253,8 @@ document.addEventListener("click",function(e){var t=e.target.closest&&e.target.c
  if(t.dataset.revinv){window.uiConfirm("إلغاء هذه الدعوة؟",{ok:"إلغاء الدعوة",danger:true}).then(function(ok){if(ok)AD.revokeInvite(t.dataset.revinv).then(function(){toast("أُلغيت الدعوة","ok");renderAdmin()},function(x){toast(errText(x),"bad")})});return}});
 var hooked=false;
 C.on("unlocked",function(d){applyPerms();pollBell();if(!bellT)bellT=setInterval(pollBell,60000);
- if(!hooked){hooked=true;var prev=window.uiOnView;window.uiOnView=function(v){if(prev)prev(v);if(v==="adm")renderAdmin();if(v==="me")renderMe();if(v==="set")setTimeout(fixSetSec,0)}}
+ if(!hooked){hooked=true;var prev=window.uiOnView;window.uiOnView=function(v){if(prev)prev(v);if(v==="adm")renderAdmin();if(v==="me")renderMe();if(v==="set")setTimeout(fixSetSec,0);if(v==="cl"&&window.uiClaims)window.uiClaims.show()}}
  var cv=window.UNI&&window.UNI.curView;if(cv==="adm"&&d&&d.changed)renderAdmin();if(cv==="me"&&d&&d.changed)renderMe()});
 C.on("locked",function(){var b=$("u-bell");if(b)b.hidden=true;var u=$("u-user");if(u)u.hidden=true});
-window.uiAdmin={render:renderAdmin,renderMe:renderMe,applyPerms:applyPerms,modal:modal,errText:errText};
+window.uiAdmin={render:renderAdmin,renderMe:renderMe,applyPerms:applyPerms,modal:modal,errText:errText,reauth:function(){return reauth("أعد إدخال كلمة المرور لتأكيد هذا الإجراء")}};
 })();

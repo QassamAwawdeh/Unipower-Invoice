@@ -5,14 +5,15 @@ if (!gotLock) { app.quit(); }
 const path = require("path");
 const fs = require("fs");
 const PKG = require("./package.json");
-const IS_TEST = PKG.channel === "test" || PKG.channel === "test3" || PKG.channel === "test4" || PKG.channel === "test5" || PKG.channel === "test6";
+const IS_TEST = PKG.channel === "test" || PKG.channel === "test3" || PKG.channel === "test4" || PKG.channel === "test5" || PKG.channel === "test6" || PKG.channel === "test7";
 const IS_TEST5 = PKG.channel === "test5";
 const IS_TEST6 = PKG.channel === "test6";
+const IS_TEST7 = PKG.channel === "test7";
 const IS_TEST3 = PKG.channel === "test3";
 const IS_TEST4 = PKG.channel === "test4";
 const EXT = ".uinv";
 function dir() {
-  const d = path.join(app.getPath("documents"), IS_TEST6 ? "UniPower Test6 Data" : IS_TEST5 ? "UniPower Test5 Data" : IS_TEST4 ? "UniPower Test4 Data" : IS_TEST3 ? "UniPower Test3 Data" : IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
+  const d = path.join(app.getPath("documents"), IS_TEST7 ? "UniPower Test7 Data" : IS_TEST6 ? "UniPower Test6 Data" : IS_TEST5 ? "UniPower Test5 Data" : IS_TEST4 ? "UniPower Test4 Data" : IS_TEST3 ? "UniPower Test3 Data" : IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
   fs.mkdirSync(d, { recursive: true });
   return d;
 }
@@ -69,6 +70,46 @@ ipcMain.handle("snap:save", (e, text) => { const d = path.join(dir(), "Restore-B
 const projFile = () => path.join(dir(), "_projects.json");
 ipcMain.handle("proj:get", () => { try { return fs.readFileSync(projFile(), "utf8"); } catch (e) { return null; } });
 ipcMain.handle("proj:set", (e, t) => { writeAtomic(projFile(), String(t)); return true; });
+// المطالبات المالية والأجهزة والكفالات (ملف واحد بجانب المشاريع)
+const claimsFile = () => path.join(dir(), "_claims.json");
+ipcMain.handle("claims:get", () => { try { return fs.readFileSync(claimsFile(), "utf8"); } catch (e) { return null; } });
+ipcMain.handle("claims:set", (e, t) => { writeAtomic(claimsFile(), String(t)); return true; });
+// PDF المطالبة: لا يستبدل ملفاً موجوداً إلا بتأكيد المستخدم
+ipcMain.handle("claim:pdf", async (e, html, name, overwrite) => {
+  const out = path.join(outDir(), cleanName(name) + ".pdf");
+  if (fs.existsSync(out) && !overwrite) return { exists: true, path: out };
+  const tmp = path.join(app.getPath("temp"), "unipower-claim-" + Date.now() + ".html");
+  fs.writeFileSync(tmp, html, "utf8");
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  try {
+    await w.loadFile(tmp);
+    await w.webContents.executeJavaScript("document.fonts ? document.fonts.ready.then(() => true) : true");
+    await new Promise((r) => setTimeout(r, 300));
+    const pdf = await w.webContents.printToPDF({ pageSize: "A4", printBackground: true, preferCSSPageSize: true, margins: { marginType: "none" } });
+    writeAtomicBuf(out, pdf);
+    return { path: out };
+  } finally { try { w.destroy(); } catch (x) {} try { fs.unlinkSync(tmp); } catch (x) {} }
+});
+ipcMain.handle("claim:wa", async (e, phone, text) => { const d = String(phone || "").replace(/\D/g, "").replace(/^0/, "970"); await shell.openExternal("https://wa.me/" + d + "?text=" + encodeURIComponent(String(text || "").slice(0, 1500))); return true; });
+ipcMain.handle("claim:open", async (e, p) => { if (typeof p !== "string") return false; const r = path.resolve(p), base = path.resolve(outDir()) + path.sep; if (r.startsWith(base) && /\.(pdf|png)$/i.test(r) && fs.existsSync(r)) { await shell.openPath(r); return true; } return false; });
+ipcMain.handle("claim:png", async (e, html, name, overwrite) => {
+  const out = path.join(outDir(), cleanName(name) + ".png");
+  if (fs.existsSync(out) && !overwrite) return { exists: true, path: out };
+  const tmp = path.join(app.getPath("temp"), "unipower-claimpng-" + Date.now() + ".html");
+  fs.writeFileSync(tmp, html, "utf8");
+  const w = new BrowserWindow({ show: false, width: 794, height: 1123, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, zoomFactor: 1 } });
+  try {
+    await w.loadFile(tmp);
+    await w.webContents.executeJavaScript("document.fonts ? document.fonts.ready.then(() => true) : true");
+    await new Promise((r) => setTimeout(r, 300));
+    const h = await w.webContents.executeJavaScript("document.querySelector('.cl-page') ? document.querySelector('.cl-page').getBoundingClientRect().height : 1123");
+    w.setContentSize(794, Math.ceil(h));
+    await new Promise((r) => setTimeout(r, 200));
+    const img = await w.webContents.capturePage({ x: 0, y: 0, width: 794, height: Math.ceil(h) });
+    fs.writeFileSync(out, img.toPNG());
+    return { path: out };
+  } finally { try { w.destroy(); } catch (x) {} try { fs.unlinkSync(tmp); } catch (x) {} }
+});
 const outDir = () => { const d = path.join(dir(), "Exports"); fs.mkdirSync(d, { recursive: true }); return d; };
 const cleanName = (n) => String(n || "file").replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 100) || "file";
 ipcMain.handle("file:save", async (e, name, bytes, open) => {
@@ -150,7 +191,7 @@ function createSplash() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600, show: false,
-    title: IS_TEST6 ? "يوني بور 2.1 — نسخة تجريبية 6 (البيانات على السحابة)" : IS_TEST5 ? "يوني بور 2.0 — نسخة تجريبية 5 (الحسابات والصلاحيات)" : IS_TEST4 ? "يوني بور — نسخة تجريبية 4 (سحابة)" : IS_TEST3 ? "يوني بور — نسخة تجريبية 3" : IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
+    title: IS_TEST7 ? "يوني بور 2.2 — نسخة تجريبية 7 (المطالبات المالية)" : IS_TEST6 ? "يوني بور 2.1 — نسخة تجريبية 6 (البيانات على السحابة)" : IS_TEST5 ? "يوني بور 2.0 — نسخة تجريبية 5 (الحسابات والصلاحيات)" : IS_TEST4 ? "يوني بور — نسخة تجريبية 4 (سحابة)" : IS_TEST3 ? "يوني بور — نسخة تجريبية 3" : IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
     icon: path.join(__dirname, "assets", "icon.png"),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") }

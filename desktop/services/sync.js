@@ -25,10 +25,10 @@ function rid(){return "s"+Date.now().toString(36)+Math.random().toString(36).sli
 function nk(k){return String(k).replace(/[\\\/:*?"<>|\u0000-\u001f]/g,"_").trim().slice(0,80)||"invoice"}
 function can(p){return P&&P.realCan?P.realCan(p):false}
 
-var ORDER={org:0,prj:1,pfin:2,pay:3,exp:4,led:5,doc:6,dpriv:7,sol:8};
-var DELETABLE={prj:1,pay:1,exp:1,led:1,doc:1,sol:1};
-var LABEL={prj:"مشروع",pfin:"حسابات مشروع",pay:"دفعة",exp:"مصروف",led:"دفعة شريك",doc:"مستند",sol:"تصميم منصة",org:"إعداد"};
-var ORGLABEL={catalog:"قائمة الأصناف",stamp:"الختم",solar_settings:"إعدادات المنصات",solar_templates:"قوالب المنصات",project_defs:"نسب الشركاء الافتراضية"};
+var ORDER={org:0,prj:1,pfin:2,pay:3,exp:4,led:5,doc:6,dpriv:7,sol:8,clm:9,eqp:10};
+var DELETABLE={prj:1,pay:1,exp:1,led:1,doc:1,sol:1,clm:1,eqp:1};
+var LABEL={clm:"مطالبة مالية",eqp:"جهاز",prj:"مشروع",pfin:"حسابات مشروع",pay:"دفعة",exp:"مصروف",led:"دفعة شريك",doc:"مستند",sol:"تصميم منصة",org:"إعداد"};
+var ORGLABEL={claims_settings:"إعدادات المطالبات",catalog:"قائمة الأصناف",stamp:"الختم",solar_settings:"إعدادات المنصات",solar_templates:"قوالب المنصات",project_defs:"نسب الشركاء الافتراضية"};
 var PRJ_FIN=["pay","exp","split","settled","settleSnap","excl"],PRJ_BASE=["id","name","phone","place","cur","notes","created"];
 
 /* ---------- الحالة ---------- */
@@ -82,6 +82,11 @@ async function collect(b){
  if(solar&&solar.projects&&typeof solar.projects==="object"){Object.keys(solar.projects).forEach(function(id){var d=solar.projects[id],pm=PR.smap[id];
    add("sol",id,{project:pm&&pm!=="-"?pm:null,name:(d&&(d.name||d.client))||"",body:d,pmark:pm==="-"?"-":null})});
   if(solar.settings&&can("solar.manage_settings"))add("org","solar_settings",solar.settings);if(Array.isArray(solar.tpl)&&solar.tpl.length&&(can("solar.edit")||can("solar.manage_settings")))add("org","solar_templates",solar.tpl)}
+ // المطالبات المالية والأجهزة والكفالات
+ var CS=window.ClaimsStore;if(CS&&CS.ready()){
+  if(can("claims.view"))CS.all().forEach(function(c){if(!c||!c.id)return;add("clm",c.id,clmVal(c))});
+  if(can("equipment.view"))CS.eqAll().forEach(function(e){if(!e||!e.id)return;add("eqp",e.id,eqpVal(e))});
+  var cst=CS.settings();if((can("claims.manage_numbering")||can("settings.manage"))&&cst&&Object.keys(cst).length)add("org","claims_settings",cst)}
  return {L:L,solar:solar,solarOk:!can("solar.view")||t===""||(t!=null&&solar!=null)}}
 function docEntity(key,j,PR,sa){var data=j.data||{},meta=j.meta||{},pm=PR.map[key];
  var no=String(meta.no||data.no||data.mno||key);var sp=splitCosts(data),pays=null;
@@ -151,13 +156,20 @@ async function rekeyDoc(x,b,report){
 async function freeKey(no,except){var want=nk(no),keys={};try{(await window.store.list()).forEach(function(r){keys[r.id]=1})}catch(e){}
  if(!keys[want]||want===except)return want;for(var i=2;i<500;i++){var c=want+"-"+i;if(!keys[c]||c===except)return c}return want+"-"+Date.now()}
 /* ---------- السحب وتطبيقه على الجهاز ---------- */
-async function pullAll(since){var rows=[],next=since,vis=null,guard=0;
- while(guard++<200){var r=await rpc("sync_pull",{p_org:org(),p_since:next,p_limit:500});rows=rows.concat(r.rows||[]);next=r.next;vis=r.vis;if(!r.more)break}
+async function pullAll(since,fn){var rows=[],next=since,vis=null,guard=0;
+ while(guard++<200){var r=await rpc(fn||"sync_pull",{p_org:org(),p_since:next,p_limit:500});rows=rows.concat(r.rows||[]);next=r.next;vis=r.vis;if(!r.more)break}
  return {rows:rows,next:next,vis:vis}}
+function claimsOn(){return can("claims.view")||can("equipment.view")}
 function findProj(PR,id){for(var i=0;i<PR.projects.length;i++)if(PR.projects[i].id===id)return PR.projects[i];return null}
 function blankProj(id){return {id:id,name:"",phone:"",place:"",cur:"₪",notes:"",created:Date.now(),pay:[],exp:[],excl:{},settled:"",split:[]}}
+function clmVal(c){var v={project:c.project||null,status:c.status||"draft",reason:c.reason||null,revision:c.revision||1,revOf:c.revOf||null,body:c.body||{}};
+ if(can("claims.view_financial")){v.fin=c.fin||{};v.col=c.col||{}}return v}
+function eqpVal(e){return {project:e.project||null,serial:e.serial||"",active:e.active!==false,body:Object.assign({},e.body||{},{history:e.history||[]})}}
+// تعديل محلي حصل أثناء دورة المزامنة (بعد الجمع): لا نكتب فوقه صدى ما رفعناه نحن
+function newerLocal(t,key,r,b,ctx){var k=t+"|"+key,CS=window.ClaimsStore;if(!CS||!b[k]||r.rev!==b[k].rev||r.del)return false;
+ var cur=t==="clm"?CS.get(key):CS.eq(key);if(!cur)return false;var h=hash(t==="clm"?clmVal(cur):eqpVal(cur));return h!==b[k].h}
 async function applyRows(rows,b,ctx,opt){
- opt=opt||{};var u=U(),PR=u.prGet(),prCh=false,solCh=false,docCh=false,open=u.openKeys?u.openKeys():{};
+ opt=opt||{};var u=U(),PR=u.prGet(),prCh=false,solCh=false,docCh=false,clmCh=false,open=u.openKeys?u.openKeys():{};
  var sol=ctx.solar&&ctx.solar.projects?ctx.solar:{settings:null,projects:{},last:null,tpl:[],hist:{}};if(!sol.projects)sol.projects={};
  var solarBusy=u.solarActive&&u.solarActive();var deferred=LS.get(K("defer"),[]);
  rows=rows.slice().sort(function(a,c){return (ORDER[a.t]-ORDER[c.t])});
@@ -166,7 +178,7 @@ async function applyRows(rows,b,ctx,opt){
  for(var i=0;i<rows.length;i++){var r=rows[i],d=r.del?null:r.data,k;
   if(r.t==="doc"||r.t==="dpriv")k="doc|"+(byId[r.key]||"");else k=r.t+"|"+r.key;
   // تعديل محلي لم يُرفع بعد على نفس العنصر = تعارض (لا يُمسح)
-  if(!opt.fromConflict&&!opt.full&&ctx.L[k]&&b[k]&&ctx.L[k].h!==b[k].h&&r.t!=="dpriv"){keepConflict(r.t,r.key,ctx.L[k].val||null,"عُدّل على جهاز آخر وعلى هذا الجهاز",k)}
+  if(!opt.fromConflict&&!opt.full&&ctx.L[k]&&b[k]&&ctx.L[k].h!==b[k].h&&r.rev!==b[k].rev&&r.t!=="dpriv"){keepConflict(r.t,r.key,ctx.L[k].val||null,"عُدّل على جهاز آخر وعلى هذا الجهاز",k)}
   switch(r.t){
    case "prj":{var p=findProj(PR,r.key);
     if(r.del){if(p){PR.projects.splice(PR.projects.indexOf(p),1);Object.keys(PR.map).forEach(function(x){if(PR.map[x]===r.key)PR.map[x]="-"});Object.keys(PR.smap).forEach(function(x){if(PR.smap[x]===r.key)PR.smap[x]="-"})}delete b[k];prCh=true;break}
@@ -212,7 +224,19 @@ async function applyRows(rows,b,ctx,opt){
     if(r.del){delete sol.projects[r.key];delete PR.smap[r.key];delete b[k];solCh=true;prCh=true;break}
     sol.projects[r.key]=d.body||{};if(d.project)PR.smap[r.key]=d.project;else delete PR.smap[r.key];
     b[k]={rev:r.rev,h:null};solCh=true;prCh=true;break}
-   case "org":{if(r.key==="catalog"&&Array.isArray(d))await u.catPut(d);
+   case "clm":{var CS1=window.ClaimsStore;if(!CS1)break;if(newerLocal("clm",r.key,r,b,ctx)){if(d&&d.number){var lc=CS1.get(r.key);if(lc&&!lc.number){lc.number=d.number;CS1.put(lc,true)}}clmCh=true;break}
+    if(r.del){CS1.remove(r.key,true);delete b[k];clmCh=true;break}
+    var ex=CS1.get(r.key)||{id:r.key,createdAt:Date.now()},nc=Object.assign({},ex,{project:d.project||null,status:d.status,reason:d.reason||null,revision:d.revision||1,revOf:d.revOf||null,number:d.number||null,
+     body:d.body||{},snapshot:d.snapshot||null,createdBy:d.createdBy,createdByName:d.createdByName||ex.createdByName,approvedBy:d.approvedBy,approvedByName:d.approvedByName,approvedAt:d.approvedAt,issuedAt:d.issuedAt});
+    if(d.hasFin){nc.fin=d.fin||{};nc.col=d.col||{}}else{nc.fin={};nc.col={}}
+    if(window.ClaimsCore){var bl=ClaimsCore.blank();nc.body=Object.assign({},bl.body,nc.body);if(d.hasFin)nc.fin=Object.assign({},bl.fin,nc.fin);nc.col=Object.assign({cheques:[],payments:[]},nc.col)}
+    CS1.put(nc,true);b[k]={rev:r.rev,h:null};clmCh=true;break}
+   case "eqp":{var CS2=window.ClaimsStore;if(!CS2)break;if(newerLocal("eqp",r.key,r,b,ctx))break;
+    if(r.del){CS2.eqRemove(r.key,true);delete b[k];clmCh=true;break}
+    var bd=Object.assign({},d.body||{}),hist=bd.history||[];delete bd.history;
+    CS2.eqPut(Object.assign({},CS2.eq(r.key)||{},{id:r.key,project:d.project||null,serial:d.serial||"",active:d.active!==false,body:bd,history:hist}),true);b[k]={rev:r.rev,h:null};clmCh=true;break}
+   case "org":{if(r.key==="claims_settings"){if(window.ClaimsStore){window.ClaimsStore.setSettings(d||{},true);clmCh=true}b[k]={rev:r.rev,h:null};break}
+    if(r.key==="catalog"&&Array.isArray(d))await u.catPut(d);
     else if(r.key==="stamp")await u.stampPut(d&&d.img||null);
     else if(r.key==="project_defs"&&d){PR.defs=d;prCh=true}
     else if(r.key==="solar_settings"){if(solarBusy&&!opt.fromConflict){deferred.push(r);break}sol.settings=d;solCh=true}
@@ -220,6 +244,7 @@ async function applyRows(rows,b,ctx,opt){
     b[k]={rev:r.rev,h:null};break}
   }}
  LS.set(K("defer"),deferred.slice(-500));
+ if(clmCh&&window.ClaimsStore)await window.ClaimsStore.commit();
  if(prCh){PR.projects.sort(function(a,c){return (a.created||0)-(c.created||0)});await u.prCommit()}
  if(solCh){if(!(await u.solarWrite(JSON.stringify(sol))))throw new Error("تعذّر حفظ تصاميم المنصات على الجهاز");ctx.solar=sol;u.solarReload()}
  // البصمات الجديدة للأساس = تمثيل الجهاز بعد التطبيق
@@ -240,7 +265,9 @@ async function cycle(reason){
  S.busy=true;paint();var report={conf:0,denied:0,errors:[],renum:[],pulled:0};
  try{
   var b=base(),ctx=await collect(b),full=false;
-  if(LS.get(K("pullfirst"),false)){var p0=await pullAll(0);ctx=await applyRows(p0.rows,b,ctx,{full:true});setBase(b);LS.set(K("cur"),p0.next);LS.set(K("vis"),p0.vis);LS.set(K("pullfirst"),false);ctx=await collect(b)}
+  if(LS.get(K("pullfirst"),false)){var p0=await pullAll(0);ctx=await applyRows(p0.rows,b,ctx,{full:true});setBase(b);LS.set(K("cur"),p0.next);LS.set(K("vis"),p0.vis);
+   if(claimsOn()){var c0=await pullAll(0,"claims_pull");ctx=await applyRows(c0.rows,b,ctx,{full:true});setBase(b);LS.set(K("ccur"),c0.next);LS.set(K("cvis"),c0.vis)}
+   LS.set(K("pullfirst"),false);ctx=await collect(b)}
   await pushAll(ctx,b,report);
   ctx=await collect(b);
   var since=LS.get(K("cur"),0),visOld=LS.get(K("vis"),null);
@@ -248,7 +275,13 @@ async function cycle(reason){
   if(visOld&&pl.vis!==visOld&&since>0){full=true;pl=await pullAll(0)}             // تغيّرت الصلاحيات أو المشاريع المكلّف بها
   report.pulled=pl.rows.length;
   if(pl.rows.length)ctx=await applyRows(pl.rows,b,ctx,{full:full});
-  if(full)await dropInvisible(pl.rows,b,ctx);
+  if(full)await dropInvisible(pl.rows,b,ctx,{clm:1,eqp:1});
+  // المطالبات المالية والأجهزة (مؤشر وبصمة منفصلان)
+  if(claimsOn()){var cs=LS.get(K("ccur"),0),cv=LS.get(K("cvis"),null),cp=await pullAll(cs,"claims_pull"),cfull=false;
+   if(cv&&cp.vis!==cv&&cs>0){cfull=true;cp=await pullAll(0,"claims_pull")}
+   report.pulled+=cp.rows.length;if(cp.rows.length)ctx=await applyRows(cp.rows,b,ctx,{full:cfull});
+   if(cfull)await dropInvisible(cp.rows,b,ctx,null,{clm:1,eqp:1});
+   setBase(b);LS.set(K("ccur"),cp.next);LS.set(K("cvis"),cp.vis)}
   // ما أُجِّل لأنه كان مفتوحاً
   var df=LS.get(K("defer"),[]);if(df.length){LS.set(K("defer"),[]);await applyRows(df,b,ctx,{})}
   setBase(b);LS.set(K("cur"),pl.next);LS.set(K("vis"),pl.vis);
@@ -263,11 +296,11 @@ async function cycle(reason){
   if(e&&e.code==="offline")setStatus("offline","بدون اتصال — التعديلات محفوظة على الجهاز وستُرفع لاحقاً");
   else{console.warn("sync",e);setStatus("error",(e&&e.message)||"تعذّرت المزامنة")}
  }finally{S.busy=false;paint();if(S.again){S.again=false;soon(800)}}}
-async function dropInvisible(rows,b,ctx){
+async function dropInvisible(rows,b,ctx,skip,only){
  // مزامنة كاملة بعد تغيّر الصلاحيات: ما لم يعد ظاهراً يُزال من الجهاز (فقط العناصر التي جاءت من السحابة سابقاً)
  var seen={};rows.forEach(function(r){if(r.t==="doc"||r.t==="dpriv")seen["docid|"+r.key]=1;else seen[r.t+"|"+r.key]=1});
- var gone=[];Object.keys(b).forEach(function(k){var t=k.split("|")[0];if(t==="doc"){if(b[k].id&&!seen["docid|"+b[k].id])gone.push({t:"doc",key:b[k].id,del:true})}
-  else if(DELETABLE[t]&&!seen[k])gone.push({t:t,key:k.slice(t.length+1),del:true})
+ var gone=[];Object.keys(b).forEach(function(k){var t=k.split("|")[0];if(only&&!only[t])return;if(t==="doc"){if(b[k].id&&!seen["docid|"+b[k].id])gone.push({t:"doc",key:b[k].id,del:true})}
+  else if(DELETABLE[t]&&!seen[k]&&!(skip&&skip[t])&&(!only||only[t]))gone.push({t:t,key:k.slice(t.length+1),del:true})
   else if(t==="pfin"&&!seen[k])delete b[k]});
  if(gone.length)await applyRows(gone,b,ctx,{full:true})}
 function setStatus(st,msg){S.status=st;S.msg=msg||"";emit()}
@@ -350,9 +383,11 @@ async function restoreLocal(c){var u=U(),PR=u.prGet(),v=c.val;if(!v)return;
  else if(c.t==="led"){PR.led=(PR.led||[]).filter(function(l){return l.id!==c.key});PR.led.push(Object.assign({},v,{id:c.key}));await u.prCommit()}
  else if(c.t==="doc"){var data=mergeCosts(v.body,v.costs||[]);if(v.pays)data.pays=v.pays;var lk=c.k&&c.k.indexOf("doc|")===0?c.k.slice(4):null;var key=await window.store.save(v.no,{meta:v.meta,data:data},{key:lk||await freeKey(v.no)});if(v.project)PR.map[key]=v.project;await u.prCommit()}
  else if(c.t==="sol"){try{var t=await u.solarRead(),s=t?JSON.parse(t):{projects:{}};s.projects=s.projects||{};s.projects[c.key]=v.body;await u.solarWrite(JSON.stringify(s));u.solarReload()}catch(e){}}
- else if(c.t==="org"){if(c.key==="catalog")await u.catPut(v);else if(c.key==="stamp")await u.stampPut(v&&v.img);else if(c.key==="project_defs"){PR.defs=v;await u.prCommit()}}
+ else if(c.t==="clm"&&window.ClaimsStore){var ex=window.ClaimsStore.get(c.key)||{id:c.key};window.ClaimsStore.put(Object.assign({},ex,{project:v.project,status:v.status,body:v.body,fin:v.fin||ex.fin,col:v.col||ex.col}))}
+ else if(c.t==="eqp"&&window.ClaimsStore){var b2=Object.assign({},v.body||{}),h2=b2.history||[];delete b2.history;window.ClaimsStore.eqPut({id:c.key,project:v.project,serial:v.serial,active:v.active,body:b2,history:h2})}
+ else if(c.t==="org"){if(c.key==="claims_settings"&&window.ClaimsStore)window.ClaimsStore.setSettings(v);else if(c.key==="catalog")await u.catPut(v);else if(c.key==="stamp")await u.stampPut(v&&v.img);else if(c.key==="project_defs"){PR.defs=v;await u.prCommit()}}
  toast("أُعيدت نسختك وستُرفع كتعديل جديد","ok")}
-async function revertToServer(k){var b=base();delete b[k];setBase(b);LS.set(K("cur"),0);LS.set(K("vis"),null);soon(100)}
+async function revertToServer(k){var b=base();delete b[k];setBase(b);LS.set(K("cur"),0);LS.set(K("ccur"),0);LS.set(K("vis"),null);LS.set(K("cvis"),null);LS.set(K("pullfirst"),true);soon(100)}
 
 /* ---------- الترقيم ---------- */
 async function nextNo(pre,localMax){
@@ -373,6 +408,7 @@ window.addEventListener("focus",function(){if(S.started)soon(500)});
 window.addEventListener("online",function(){if(S.started)soon(300)});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.started)soon(500)});
 
-window.UniSync={active:active,soon:function(){if(S.started)soon()},now:function(){return cycle("api")},state:state,open:openPanel,nextNo:nextNo,start:start,stop:stop,
+window.UniSync={rejectedFor:function(k){var r=rejected()[k];return r?r.msg:null},revert:async function(k){var rj=rejected();delete rj[k];setRejected(rj);var b=base();delete b[k];setBase(b);LS.set(K("cur"),0);LS.set(K("ccur"),0);LS.set(K("pullfirst"),true);await cycle("revert")},
+ active:active,soon:function(){if(S.started)soon()},now:function(){return cycle("api")},state:state,open:openPanel,nextNo:nextNo,start:start,stop:stop,
  on:function(f){listeners.push(f)},_k:K,_splitCosts:splitCosts,_mergeCosts:mergeCosts};
 })();

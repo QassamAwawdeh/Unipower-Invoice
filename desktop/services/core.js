@@ -5,7 +5,7 @@
 var CFG=Object.assign({
   url:"https://rzqlggacbtpztwpuhvra.supabase.co",
   key:"sb_publishable_D9Ad9s7RNx2ntaP0GcIFdg_7-CHE3fo",
-  version:"2.1.0",timeout:20000
+  version:"2.2.0",timeout:20000
 },window.UNI_CLOUD_CONFIG||{});
 CFG.url=String(CFG.url).replace(/\/+$/,"").replace(/\/rest\/v1$/,"");
 
