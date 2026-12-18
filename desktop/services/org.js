@@ -41,7 +41,7 @@ var Perm={
  role:function(){var pv=pvGet();return pv?pv.role:(ORG&&ORG.role)},rank:function(){var pv=pvGet();return pv?pv.rank:((ORG&&ORG.rank)||0)},
  isOwner:function(){return Perm.role()==="OWNER"},
  mine:function(){return ((ORG&&ORG.perms)||[]).filter(Perm.can)},
- realRole:function(){return ORG&&ORG.role},
+ realRole:function(){return ORG&&ORG.role},realCan:realCan,
  isDeveloper:function(){return !!(CTX&&CTX.is_developer)},
  preview:function(){return pvGet()},
  startPreview:async function(role){if(!Perm.isDeveloper())throw C.CloudError("forbidden","هذه الأداة للمطوّر فقط");

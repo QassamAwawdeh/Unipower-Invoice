@@ -5,13 +5,14 @@ if (!gotLock) { app.quit(); }
 const path = require("path");
 const fs = require("fs");
 const PKG = require("./package.json");
-const IS_TEST = PKG.channel === "test" || PKG.channel === "test3" || PKG.channel === "test4" || PKG.channel === "test5";
+const IS_TEST = PKG.channel === "test" || PKG.channel === "test3" || PKG.channel === "test4" || PKG.channel === "test5" || PKG.channel === "test6";
 const IS_TEST5 = PKG.channel === "test5";
+const IS_TEST6 = PKG.channel === "test6";
 const IS_TEST3 = PKG.channel === "test3";
 const IS_TEST4 = PKG.channel === "test4";
 const EXT = ".uinv";
 function dir() {
-  const d = path.join(app.getPath("documents"), IS_TEST5 ? "UniPower Test5 Data" : IS_TEST4 ? "UniPower Test4 Data" : IS_TEST3 ? "UniPower Test3 Data" : IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
+  const d = path.join(app.getPath("documents"), IS_TEST6 ? "UniPower Test6 Data" : IS_TEST5 ? "UniPower Test5 Data" : IS_TEST4 ? "UniPower Test4 Data" : IS_TEST3 ? "UniPower Test3 Data" : IS_TEST ? "UniPower Test Data" : "Unipower Invoices");
   fs.mkdirSync(d, { recursive: true });
   return d;
 }
@@ -149,7 +150,7 @@ function createSplash() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600, show: false,
-    title: IS_TEST5 ? "يوني بور 2.0 — نسخة تجريبية 5 (الحسابات والصلاحيات)" : IS_TEST4 ? "يوني بور — نسخة تجريبية 4 (سحابة)" : IS_TEST3 ? "يوني بور — نسخة تجريبية 3" : IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
+    title: IS_TEST6 ? "يوني بور 2.1 — نسخة تجريبية 6 (البيانات على السحابة)" : IS_TEST5 ? "يوني بور 2.0 — نسخة تجريبية 5 (الحسابات والصلاحيات)" : IS_TEST4 ? "يوني بور — نسخة تجريبية 4 (سحابة)" : IS_TEST3 ? "يوني بور — نسخة تجريبية 3" : IS_TEST ? "يوني بور — نسخة تجريبية" : "يوني بور",
     icon: path.join(__dirname, "assets", "icon.png"),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") }
