@@ -1,7 +1,7 @@
 {
   "name": "unipower",
   "productName": "UniPower",
-  "version": "2.2.0-alpha.1",
+  "version": "2.2.0",
   "description": "UniPower (يوني بور) - Unipower Renewable Energy invoices",
   "main": "main.js",
   "scripts": {
