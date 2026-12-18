@@ -298,6 +298,8 @@ async function firstRun(){
   if(!ok){setStatus("setup","بانتظار رفع بيانات الجهاز");return false}
   try{if(U().snapshot)await U().snapshot()}catch(e){}
   LS.set(K("upload"),true);LS.set(K("ready"),true);toast("جاري رفع البيانات… لا تغلق البرنامج","info",5000);return true}
+ // السحابة فارغة وهذا المستخدم لا يرفع: لا نمسح شيئاً، ننتظر رفع الجهاز الأساسي
+ if(!st.has_data){setStatus("setup","بانتظار رفع بيانات الشركة من الجهاز الأساسي — بياناتك على هذا الجهاز لم تُمس");S.waitMain=true;return false}
  // جهاز آخر: نسخة احتياطية ثم استبدال بنسخة السحابة
  var ok2=(await M("تنزيل بيانات الشركة من السحابة",
   '<div class="s2-intro">'+ic("cloud-download")+'<div><b>'+(st.has_data?"بيانات الشركة موجودة على السحابة.":"بيانات الشركة تُرفع من الجهاز الأساسي.")+'</b><small>هذا الجهاز فيه بيانات محلية قديمة ('+n.projects+' مشروع، '+n.docs+' مستند). سنحفظ منها نسخة احتياطية كاملة على هذا الجهاز، ثم نستبدلها ببيانات السحابة حسب صلاحياتك.</small></div></div>'
@@ -362,9 +364,9 @@ async function start(force){
  if(!org()||!(window.UNI&&window.UNI.ready))return;
  if(window.UNI_CLOUD_CONFIG&&window.UNI_CLOUD_CONFIG.sync===false)return;           // للاختبارات المحلية فقط
  if(S.started&&!force)return;S.started=true;
- if(!LS.get(K("ready"),false)){try{var ok=await firstRun();if(!ok){paint();return}}catch(e){if(e.code==="offline"){setStatus("offline","بدون اتصال");return}setStatus("error",e.message);return}}
+ if(!LS.get(K("ready"),false)){try{S.waitMain=false;var ok=await firstRun();if(!ok){paint();if(S.waitMain){clearTimeout(S.retry);S.retry=setTimeout(function(){if(S.started){S.started=false;start()}},60000)}return}}catch(e){if(e.code==="offline"){setStatus("offline","بدون اتصال");return}setStatus("error",e.message);return}}
  schedule();cycle("start")}
-function stop(){clearInterval(S.timer);clearTimeout(S.soon);S.started=false;paint()}
+function stop(){clearInterval(S.timer);clearTimeout(S.soon);clearTimeout(S.retry);S.started=false;paint()}
 C.on("unlocked",function(){if(window.UNI&&window.UNI.ready)start();else window.addEventListener("uni-ready",function(){start()},{once:true});paint()});
 C.on("locked",stop);C.on("signedout",stop);
 window.addEventListener("focus",function(){if(S.started)soon(500)});
