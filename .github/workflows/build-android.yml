@@ -38,7 +38,9 @@ jobs:
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/uni.jks"; echo "path=$RUNNER_TEMP/uni.jks" >> "$GITHUB_OUTPUT";
           elif [ "${{ github.event_name }}" = "release" ]; then echo "::error::مفتاح التوقيع غير موجود في Secrets (ANDROID_KEYSTORE_B64)"; exit 1;
-          else echo "::warning::بدون مفتاح التوقيع: بناء تجريبي بتوقيع debug"; fi
+          else echo "::warning::بدون مفتاح التوقيع الدائم: بناء تجريبي بمفتاح مؤقت (لا يصلح للتحديث فوق النسخة الرسمية)";
+            keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/tmp.jks" -alias unipower -keyalg RSA -keysize 2048 -validity 30 -storepass tmppass123 -keypass tmppass123 -dname "CN=test" >/dev/null 2>&1
+            echo "path=$RUNNER_TEMP/tmp.jks" >> "$GITHUB_OUTPUT"; echo "tmp=1" >> "$GITHUB_OUTPUT"; fi
       - name: Capacitor Android project
         env:
           UNI_KS: ${{ steps.ks.outputs.path }}
@@ -52,12 +54,13 @@ jobs:
         working-directory: android
         env:
           UNI_KS: ${{ steps.ks.outputs.path }}
-          UNI_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          UNI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          UNI_KS_PASS: ${{ steps.ks.outputs.tmp && 'tmppass123' || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          UNI_KEY_ALIAS: ${{ steps.ks.outputs.tmp && 'unipower' || secrets.ANDROID_KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          if [ -n "$UNI_KS" ]; then ./gradlew assembleRelease --no-daemon; cp app/build/outputs/apk/release/app-release.apk "../UniPower-Android-${{ steps.v.outputs.version }}.apk";
-          else ./gradlew assembleDebug --no-daemon; cp app/build/outputs/apk/debug/app-debug.apk "../UniPower-Android-${{ steps.v.outputs.version }}.apk"; fi
+          ./gradlew assembleRelease --no-daemon
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
+          cp app/build/outputs/apk/release/app-release.apk "../UniPower-Android-${{ steps.v.outputs.version }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: UniPower-Android-${{ steps.v.outputs.version }}
