@@ -144,7 +144,16 @@ function buildMore(){var m=$("u-more"),sh=m&&m.querySelector(".sheet");if(!sh||s
  head.querySelector(".m-x").addEventListener("click",function(){m.hidden=true});
  /* مجموعة كل أزرارها مخفية بالصلاحيات تختفي عنوانها أيضاً */
  var sync=function(){body.querySelectorAll(".m-gs").forEach(function(s){var any=[].some.call(s.querySelectorAll("[data-go]"),function(b){return !b.hidden});s.hidden=!any})};
- new MutationObserver(sync).observe(body,{attributes:true,subtree:true,attributeFilter:["hidden"]});sync()}
+ new MutationObserver(sync).observe(body,{attributes:true,subtree:true,attributeFilter:["hidden"]});sync();
+ /* المزامنة وأدوات المطوّر: من الهيدر إلى «المزيد» على الهاتف */
+ var sys=[].slice.call(body.querySelectorAll(".m-gs")).pop(),sbox=sys&&sys.querySelector(".m-g");
+ if(sbox){[["sync","u-sync","cloud","المزامنة السحابية"],["dev","u-dev","code-xml","أدوات المطوّر"]].forEach(function(x){
+   var b=D.createElement("button");b.type="button";b.className="m-mx";b.setAttribute("data-mx",x[0]);b.innerHTML=ic(x[2])+'<span>'+x[3]+'</span>';b.hidden=true;
+   b.addEventListener("click",function(){m.hidden=true;var src=$(x[1]);if(src)setTimeout(function(){src.click()},60)});sbox.insertBefore(b,sbox.firstChild)});
+  var mirror=function(){[["sync","u-sync"],["dev","u-dev"]].forEach(function(x){var src=$(x[1]),b=sbox.querySelector('[data-mx="'+x[0]+'"]');if(!b)return;b.hidden=!src||src.hidden;
+    var dot=src&&src.querySelector(".dot");var d=b.querySelector(".dot");if(dot&&!d){d=D.createElement("span");d.className="dot";b.appendChild(d)}if(d){if(dot)d.textContent=dot.textContent;else d.remove()}});
+   var nav=D.querySelector('#u-bot [data-go="more"]'),src2=$("u-sync"),att=!!(src2&&!src2.hidden&&src2.querySelector(".dot:not(.p)"));if(nav)nav.classList.toggle("m-att",att)};
+  var hdr=$("u-hdr");if(hdr)new MutationObserver(mirror).observe(hdr,{attributes:true,childList:true,subtree:true,attributeFilter:["hidden","class"]});mirror()}}
 
 /* ---------- 6) المحرر: تبويبان + قائمة الإجراءات ---------- */
 var paneY={};

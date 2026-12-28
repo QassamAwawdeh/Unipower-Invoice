@@ -107,12 +107,22 @@ function build(wo,ctx){wo=norm(wo);ctx=ctx||{};var a=autoLines(wo,ctx),lines=[];
 function devPrice(devs,l){var m=/^dev:(\d+):/.exec(l.key);if(!m)return null;var d=devs[+m[1]];return d&&d.p!==""&&d.p!=null&&num(d.p)?num(d.p):null}
 
 function fmt(x){var v=Math.round(num(x)*100)/100;return v.toLocaleString("en-US",{maximumFractionDigits:2})}
-/* نص للمشاركة (واتساب) */
-function text(r,o){o=o||{};var t=[(r.wo.brand?"UNIPOWER — ":"")+"طلبية الورشة"+(o.project?" — "+o.project:"")];if(o.place)t.push(o.place);if(o.date)t.push(o.date);
- SECS.forEach(function(s){var ls=r.bySec[s[0]].filter(function(l){return l.use});if(!ls.length)return;t.push("");t.push("…. "+s[1]+" ….");
-  ls.forEach(function(l,i){var line=(i+1)+". "+l.n+" — "+fmt(l.q)+" "+l.u;if(o.prices&&l.p!=null)line+=" × "+fmt(l.p)+" = "+fmt(l.tot);t.push(line)})});
- if(o.prices){t.push("");t.push("المجموع: "+fmt(r.total)+(o.cur?" "+o.cur:"")+(r.missing?" (+"+r.missing+" بند بدون سعر)":""))}
- if(r.wo.note){t.push("");t.push("ملاحظات: "+r.wo.note)}
+/* نص للمشاركة (واتساب) — مرتّب ومريح للقراءة: عناوين بخط عريض، رمز لكل قسم، الكميات بخط عريض */
+var ICO={dev:"📦",steel:"🔩",pacc:"☀️",dc:"⚡",ac:"🔌",bat:"🔋",gen:"🧰"};
+function text(r,o){o=o||{};var t=[],LINE="━━━━━━━━━━━━━━";
+ if(r.wo.brand)t.push("*UNIPOWER*");
+ t.push("*🧾 طلبية الورشة*");
+ if(o.project)t.push("👤 "+o.project+(o.place?" — "+o.place:""));
+ if(o.date)t.push("📅 "+o.date);
+ var n=0;SECS.forEach(function(s){var ls=r.bySec[s[0]].filter(function(l){return l.use});if(!ls.length)return;
+  t.push(LINE);var ex=s[0]==="dc"&&num(r.wo.str)?" _("+num(r.wo.str)+" سترنق)_":"";
+  t.push(ICO[s[0]]+" *"+s[1]+"*"+ex);
+  ls.forEach(function(l){n++;var q="*"+fmt(l.q)+"*"+(l.u&&l.u!=="عدد"?" "+l.u:"");var line="▫️ "+l.n+" : "+q;
+   if(o.prices&&l.p!=null)line+="  ×  "+fmt(l.p)+"  =  "+fmt(l.tot);t.push(line)})});
+ t.push(LINE);
+ if(o.prices)t.push("💰 *المجموع: "+fmt(r.total)+(o.cur?" "+o.cur:"")+"*"+(r.missing?" _(+"+r.missing+" بند بدون سعر)_":""));
+ t.push("_عدد البنود: "+n+"_");
+ if(r.wo.note){t.push("");t.push("📝 *ملاحظات:* "+r.wo.note)}
  return t.join("\n")}
 /* جدول (Excel) */
 function rows(r,prices,o){o=o||{};var out=[];if(r.wo.brand)out.push(["UNIPOWER","","طلبية الورشة"+(o.project?" — "+o.project:"")]);else out.push(["","","طلبية الورشة"+(o.project?" — "+o.project:"")]);out.push([]);

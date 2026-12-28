@@ -1,0 +1,117 @@
+# UniPower 2.0 — اختبارات وضع المطوّر عبر الواجهة الحقيقية
+import json, subprocess, time, psycopg2
+from playwright.sync_api import sync_playwright
+URL = "file:///home/claude/app/index.html"; res = []
+def T(name, ok, info=""):
+    res.append(bool(ok)); print("OK  " if ok else "FAIL", name, ("— " + str(info)[:300]) if (info and not ok) else "", flush=True)
+db = psycopg2.connect("host=/tmp port=55432 user=postgres dbname=uni2"); db.autocommit = True
+def sql(q, *a):
+    c = db.cursor(); c.execute(q, a)
+    try: return c.fetchall()
+    except psycopg2.ProgrammingError: return None
+subprocess.run(["python3", "/home/claude/v2/tests/reset_db.py"], capture_output=True)
+srv = subprocess.Popen(["node", "mock_supabase_v2.cjs"], cwd="/home/claude/v2/tests", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1.2)
+CFG = "window.UNI_CLOUD_CONFIG={url:'http://localhost:54322',key:'sb_publishable_TEST',recheck:600000};"
+NAV = "[...document.querySelectorAll('#u-sidebar [data-go]')].filter(b=>b.getClientRects().length>0).map(b=>b.dataset.go)"
+try:
+ with sync_playwright() as p:
+    b = p.chromium.launch(); errs = []
+    def dev(name, w=1366, h=860, mob=False):
+        c = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob); q = c.new_page(); q.add_init_script(CFG)
+        q.on("pageerror", lambda e: errs.append(name + ":" + str(e))); q.goto(URL); q.wait_for_selector("#g-login", timeout=15000); return c, q
+    def login(q, e, pw="Owner12345pw"):
+        q.fill("#g-email", e); q.fill("#g-pw", pw); q.click("#g-go"); q.wait_for_function("document.getElementById('ugate').hidden", timeout=15000); q.wait_for_timeout(600)
+    def panel(q):
+        (q.click("#u-dev") if q.is_visible("#u-dev") else (q.click('#u-bot [data-go="more"]'), q.wait_for_timeout(400), q.click('#u-more [data-mx="dev"]'))); q.wait_for_selector(".uadm-dlg.dev", timeout=5000); q.wait_for_timeout(300)
+    cM, M = dev("miqdad"); login(M, "miqdad@uni.test")
+    T("مقداد (مالك غير مطوّر): لا يظهر زر المطوّر", M.evaluate("!document.getElementById('u-dev')||document.getElementById('u-dev').hidden"))
+    M.evaluate("sessionStorage.setItem('unises_uni_preview',JSON.stringify({role:'VIEWER',uid:AuthService.user().id}));UniCloud.emit('unlocked',{changed:true})"); M.wait_for_timeout(300)
+    T("مقداد لا يستطيع تفعيل المعاينة حتى بالتلاعب بالتخزين", "admin" in M.evaluate(NAV) and M.evaluate("PermissionService.role()") == "OWNER")
+    r = M.evaluate("PermissionService.startPreview('VIEWER').then(()=>'ok',e=>e.code)")
+    T("ولا عبر الدالة مباشرة", r == "forbidden", r)
+    cQ, Q = dev("qassam"); login(Q, "qassam@uni.test")
+    T("قسام (مطوّر): زر أدوات المطوّر ظاهر", Q.evaluate("!document.getElementById('u-dev').hidden"))
+    panel(Q)
+    cards = Q.evaluate("[...document.querySelectorAll('.dev-role [data-pv]')].map(b=>b.dataset.pv)")
+    T("اللوحة تعرض كل الأدوار عدا المالك", cards == ["ADMIN", "MANAGER", "ACCOUNTANT", "ENGINEER", "TECHNICIAN", "VIEWER"], cards)
+    T("معلومات تقنية: المستخدم والدور الحقيقي والإصدار", all(x in Q.inner_text("#dev-info") for x in ["qassam@uni.test", "مالك", "2.4."]))
+    Q.click("[data-diag]"); Q.wait_for_timeout(1500)
+    T("فحص الخادم: الصلاحيات مطابقة للبرنامج", "مطابقة للبرنامج" in Q.inner_text("#dev-srv"), Q.inner_text("#dev-srv"))
+    Q.click("[data-pv=ENGINEER]"); Q.wait_for_timeout(1500)
+    nav = Q.evaluate(NAV)
+    T("معاينة كمهندس: المالية والفواتير والإدارة مخفية، المنصات ظاهرة", "ledger" not in nav and "sales" not in nav and "admin" not in nav and "solar" in nav and "proj" in nav, nav)
+    Q.evaluate("uiGo('home')"); Q.wait_for_timeout(600)
+    qa = Q.evaluate("[...document.querySelectorAll('[data-qa]')].filter(b=>b.getClientRects().length>0).map(b=>b.dataset.qa)")
+    T("معاينة كمهندس: اختصارات الرئيسية بدون فواتير ومع تصميم منصة", "inv" not in qa and "qt" not in qa and "ms" not in qa and "sol" in qa, qa)
+    T("معاينة كمهندس: حقول الأرباح والتكاليف مخفية", Q.evaluate("document.body.classList.contains('perm-no-finance')&&document.body.classList.contains('perm-no-profit')"))
+    T("الشريط البرتقالي يعرض «معاينة كـ مهندس»", Q.is_visible("#u-devpill") and "مهندس" in Q.inner_text("#u-devpill"))
+    Q.evaluate("uiGo('ledger')"); Q.wait_for_timeout(300)
+    T("فتح السجل المالي برمجياً ممنوع أثناء المعاينة", Q.evaluate("UNI.curView") != "l")
+    Q.evaluate("uiGo('solar')"); Q.wait_for_timeout(800)
+    T("المهندس يقدر يشتغل فعلياً على المنصات", Q.evaluate("UNI.curView") == "s")
+    T("الدور الحقيقي يبقى مالك", Q.evaluate("PermissionService.realRole()") == "OWNER")
+    a = sql("select new_value->>'role' from public.audit_logs where action='dev.preview_start' order by id")
+    T("بدء المعاينة مسجّل في سجل النشاطات", a and a[-1][0] == "ENGINEER", a)
+    Q.reload(); Q.wait_for_function("document.getElementById('ugate').hidden", timeout=15000); Q.wait_for_timeout(1200)
+    T("المعاينة تبقى بعد إعادة تحميل النافذة", "ledger" not in Q.evaluate(NAV) and "مهندس" in Q.inner_text("#u-devpill"))
+    Q.click("#u-devpill [data-a=panel]"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=VIEWER]"); Q.wait_for_timeout(1500)
+    nav = Q.evaluate(NAV)
+    T("التبديل لمشاهد مباشرة", "مشاهد" in Q.inner_text("#u-devpill") and "ledger" not in nav and "sales" not in nav, nav)
+    Q.click("#u-dev"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=ACCOUNTANT]"); Q.wait_for_timeout(1500)
+    nav = Q.evaluate(NAV)
+    T("معاينة كمحاسب: السجل المالي والفواتير ظاهرة، الإدارة لا", "ledger" in nav and "sales" in nav and "admin" not in nav and not Q.evaluate("document.body.classList.contains('perm-no-finance')"), nav)
+    Q.click("#u-dev"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=ADMIN]"); Q.wait_for_timeout(1500)
+    Q.evaluate("uiGo('admin')"); Q.wait_for_timeout(1000); Q.click("#viewAdm [data-tab=invites]"); Q.wait_for_timeout(1000)
+    roles = Q.evaluate("[...document.querySelectorAll('#iv-role option')].map(o=>o.value)")
+    T("معاينة كمسؤول: الدعوة لا تسمح بدور مسؤول أو مالك (حدود المسؤول)", "ADMIN" not in roles and "OWNER" not in roles and "MANAGER" in roles, roles)
+    Q.click("#u-devpill [data-a=end]"); Q.wait_for_timeout(1500)
+    nav = Q.evaluate(NAV)
+    T("إنهاء المعاينة يرجّع كل الصلاحيات ويخفي الشريط", "ledger" in nav and "admin" in nav and not Q.is_visible("#u-devpill") and Q.evaluate("PermissionService.role()") == "OWNER", nav)
+    T("كل تبديل مسجّل (بدء وإنهاء)", len(sql("select 1 from public.audit_logs where action='dev.preview_end'")) >= 4)
+    Q.evaluate("uiGo('admin')"); Q.wait_for_timeout(800); Q.click("#viewAdm [data-tab=audit]"); Q.wait_for_timeout(1200); Q.select_option("#af-action", "dev."); Q.wait_for_timeout(1200)
+    at = Q.inner_text("#adm-body")
+    T("فلتر «وضع المطوّر» في السجل يعرضها بأسماء عربية ولا يخلطها بالأجهزة", "بدء معاينة كدور" in at and "جهاز جديد" not in at, at[:200])
+    # الإعدادات حسب الصلاحية
+    SECS = "[...document.querySelectorAll('#viewSet [data-sec]')].filter(b=>b.getClientRects().length>0).map(b=>b.dataset.sec)"
+    VIS = lambda q, sel: q.evaluate("(()=>{const e=document.querySelector('%s');return !!e&&e.getClientRects().length>0})()" % sel)
+    Q.evaluate("uiGo('settings')"); Q.wait_for_timeout(700); Q.click('#viewSet [data-sec="docs"]'); Q.wait_for_timeout(300)
+    T("المالك: كل أقسام الإعدادات ظاهرة، والختم والتصدير والاسترجاع متاحة", Q.evaluate(SECS) == ["theme","bg","company","docs","backup","upd","about"] and VIS(Q, "label[for=stIn]"), Q.evaluate(SECS))
+    Q.click("#u-dev"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=TECHNICIAN]"); Q.wait_for_timeout(1500)
+    Q.evaluate("uiGo('settings')"); Q.wait_for_timeout(800)
+    T("فني: الختم والنسخ الاحتياطي مختفيان من الإعدادات", Q.evaluate(SECS) == ["theme","bg","company","upd","about"], Q.evaluate(SECS))
+    T("فني: لو كان مفتوحاً على قسم الختم يتحوّل للمظهر", Q.evaluate("document.querySelector('#viewSet section.on').dataset.s") == "theme")
+    Q.evaluate("document.getElementById('bkOut').click();document.querySelector('label[for=stIn]').click()"); Q.wait_for_timeout(400)
+    T("فني: حتى الضغط البرمجي على رفع الختم أو التصدير يُمنع", "ليست لديك صلاحية لهذا الإجراء" in Q.inner_text("#u-toasts"))
+    Q.click("#u-devpill [data-a=panel]"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=ADMIN]"); Q.wait_for_timeout(1500)
+    Q.evaluate("uiGo('settings')"); Q.wait_for_timeout(700); Q.click('#viewSet [data-sec="backup"]'); Q.wait_for_timeout(300)
+    T("مسؤول: يرى الختم ويصدّر نسخة، ولا يرى الاسترجاع (للمالك فقط)", "docs" in Q.evaluate(SECS) and VIS(Q, "#bkOut") and not VIS(Q, "label[for=bkIn]"))
+    Q.click("#u-devpill [data-a=end]"); Q.wait_for_timeout(1200); Q.click('#viewSet [data-sec="backup"]'); Q.wait_for_timeout(300)
+    T("بعد إنهاء المعاينة: المالك يرى الاسترجاع", VIS(Q, "label[for=bkIn]"))
+    # محاكاة الانقطاع
+    Q.click("#u-dev"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-t=sim]"); Q.wait_for_timeout(800)
+    T("محاكاة الانقطاع: البرنامج يعتبر نفسه بدون اتصال", Q.evaluate("UniCloud.online()") is False and "محاكاة بدون إنترنت" in Q.inner_text("#u-devpill"))
+    r = Q.evaluate("AuthService.rpc('my_context').then(()=>'ok',e=>e.code)")
+    T("أي طلب للخادم يفشل كأنه بدون إنترنت", r == "offline", r)
+    T("البرنامج يبقى مفتوحاً ضمن مدة التفويض", Q.evaluate("uiGate.state()") == "unlocked")
+    T("بدء المحاكاة مسجّل", len(sql("select 1 from public.audit_logs where action='dev.simulate_offline'")) == 1)
+    Q.click("[data-t=expire]"); Q.wait_for_timeout(1200)
+    T("محاكاة انتهاء المدة: قفل «يلزم الاتصال» مع ملاحظة المحاكاة", Q.evaluate("uiGate.state()") == "offline" and "محاكاة" in Q.inner_text("#ugate"))
+    Q.click("[data-act=stopsim]"); Q.wait_for_timeout(2500)
+    T("«إيقاف المحاكاة» من شاشة القفل يعيد التحقق ويفتح البرنامج", Q.evaluate("uiGate.state()") == "unlocked" and Q.evaluate("UniCloud.online()") is True)
+    # سحب العلامة من الخادم
+    Q.click("#u-dev"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-pv=TECHNICIAN]"); Q.wait_for_timeout(1500)
+    sql("select private.set_developer('qassam@uni.test', false)")
+    Q.click("#u-devpill [data-a=panel]"); Q.wait_for_selector(".uadm-dlg.dev"); Q.click("[data-t=recheck]"); Q.wait_for_timeout(2000)
+    nav = Q.evaluate(NAV)
+    T("سحب وضع المطوّر من SQL: «إعادة تحقق» تنهي المعاينة وتخفي الأدوات", "admin" in nav and Q.evaluate("document.getElementById('u-dev').hidden") and not Q.is_visible("#u-devpill"), nav)
+    sql("select private.set_developer('qassam@uni.test')")
+    # الهاتف
+    cP, Ph = dev("phone", 390, 844, True); login(Ph, "qassam@uni.test")
+    panel(Ph); Ph.click("[data-pv=ENGINEER]"); Ph.wait_for_timeout(1500)
+    bb = Ph.evaluate("(()=>{const p=document.getElementById('u-devpill').getBoundingClientRect(),n=document.getElementById('u-bot').getBoundingClientRect();return [p.bottom<=n.top+1,p.left>=0,p.right<=390,document.documentElement.scrollWidth]})()")
+    T("الهاتف: الشريط فوق شريط التنقل السفلي وداخل الشاشة", bb[0] and bb[1] and bb[2] and bb[3] == 390, bb)
+    Ph.screenshot(path="/home/claude/v2/shots-dev/phone-preview.png")
+    T("لا أخطاء جافاسكربت", not errs, errs[:3])
+    b.close()
+finally: srv.terminate()
+print(f"\n{sum(res)} نجح، {len(res) - sum(res)} فشل")

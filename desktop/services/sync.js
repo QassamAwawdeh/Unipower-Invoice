@@ -121,6 +121,13 @@ async function buildOps(ctx,b){
  return ops}
 async function pushAll(ctx,b,report){
  var ops=await buildOps(ctx,b);S.pending=ops.length;if(!ops.length)return {n:0};
+ /* حماية: حذف جماعي (أكثر من 3 عناصر بمرة) لا يُرفع قبل موافقة صريحة — يمنع تكرار حادثة مسح السحابة من جهاز بياناته ناقصة */
+ var dels=ops.filter(function(x){return x.op.del});
+ if(dels.length>DEL_LIMIT){var sig=dels.map(function(x){return x.k}).sort().join("|");
+  if(S.delOk!==sig){ops=ops.filter(function(x){return !x.op.del});S.delHeld=dels.length;report.delHeld=dels.length;
+   if(!S.delAsking){S.delAsking=true;setTimeout(function(){askMassDelete(dels.length,sig)},50)}
+   if(!ops.length)return {n:0}}}
+ else S.delHeld=0;
  var rej=rejected(),out=LS.get(K("out"),{}),applyBack=[],n=0,renum=[],force=[];
  for(var i=0;i<ops.length;i+=100){var chunk=ops.slice(i,i+100);
   var res=await rpc("sync_push",{p_org:org(),p_ops:chunk.map(function(x){return x.op})});
@@ -169,6 +176,12 @@ function eqpVal(e){return {project:e.project||null,serial:e.serial||"",active:e.
 function newerLocal(t,key,r,b,ctx){var k=t+"|"+key,CS=window.ClaimsStore;if(!CS||!b[k]||r.rev!==b[k].rev||r.del)return false;
  var cur=t==="clm"?CS.get(key):CS.eq(key);if(!cur)return false;var h=hash(t==="clm"?clmVal(cur):eqpVal(cur));return h!==b[k].h}
 var ECHO_SKIP={prj:1,pfin:1,pay:1,exp:1,led:1};
+var DEL_LIMIT=3;
+async function askMassDelete(n,sig){try{
+  var msg="هذا الجهاز بدو يحذف "+n+" عنصر من السحابة (مشاريع أو مستندات أو دفعات).\n\nإذا انت ما حذفتهم بنفسك، اكبس «لا تحذف» وراجع بيانات هذا الجهاز — الحذف ما رح يصير.";
+  var ok=window.uiAdmin&&window.uiAdmin.modal?(await window.uiAdmin.modal("تأكيد حذف من السحابة",'<p style="white-space:pre-wrap;line-height:1.8">'+msg.replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})+'</p>',"نعم، احذفهم",{danger:true,cancel:"لا تحذف"}))===true:false;
+  if(ok){S.delOk=sig;if(window.UniSync)window.UniSync.soon()}else if(window.uiToast)window.uiToast("ما انحذف إشي من السحابة. الحذف معلّق لحد ما توافق.","warn",7000)}
+ catch(e){console.warn(e)}finally{S.delAsking=false}}
 async function applyRows(rows,b,ctx,opt){
  opt=opt||{};var u=U(),PR=u.prGet(),prCh=false,solCh=false,docCh=false,clmCh=false,open=u.openKeys?u.openKeys():{};
  var sol=ctx.solar&&ctx.solar.projects?ctx.solar:{settings:null,projects:{},last:null,tpl:[],hist:{}};if(!sol.projects)sol.projects={};
