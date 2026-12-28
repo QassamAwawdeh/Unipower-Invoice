@@ -81,11 +81,14 @@ function secOpts(sec,c){var w=wo(),h="";
 
 function html(){var p=proj(),w=wo(),c=S.ctx,r=S.r,pr=w.prices&&canPrice();
  var h='<div class="card wo-bar"><div class="wo-hd"><div><b>طلبية الورشة</b><small>البنود التلقائية من المشروع، وبتقدر تعدّل أي كمية أو تضيف يدوي.</small></div><span class="wo-st '+S.st+'">'+(S.st==="saving"?"جارٍ الحفظ…":"محفوظ في المشروع ✓")+'</span></div>'
-  +'<div class="wo-g">'+sel("doc",[["","بدون"]].concat(c.docs.map(function(d){return [d.id,(U().TL[d.t]||"")+" "+(d.no||"")+(d.date?" — "+d.date:"")]})),w.doc,"الأجهزة من")
+  +'<div class="wo-g">'+(w.devOff?'':sel("doc",[["","بدون"]].concat(c.docs.map(function(d){return [d.id,(U().TL[d.t]||"")+" "+(d.no||"")+(d.date?" — "+d.date:"")]})),w.doc,"الأجهزة من"))
   +sel("sol",[["","بدون"]].concat(c.sols.map(function(x){return [x.id,(x.name||"منصة")+(x.n?" — "+x.n+" لوح":"")]})),w.sol,"الحديد والمرابط من")
+  +'<label class="wo-c wo-main"><input type="checkbox" data-w="brand"'+(w.brand?" checked":"")+'><span>'+ic("building-2")+'باسم الشركة</span></label>'
+  +'<label class="wo-c wo-main"><input type="checkbox" data-w="devOff"'+(w.devOff?" checked":"")+'><span>'+ic("package")+'اكسسوارات فقط (بدون الأجهزة)</span></label>'
   +(canPrice()?'<label class="wo-c wo-main"><input type="checkbox" data-w="prices"'+(w.prices?" checked":"")+'><span>'+ic("banknote")+'إظهار الأسعار</span></label>':'')+'</div>'
   +'<div class="wo-acts"><button type="button" class="pri" data-woa="pdf">'+ic("download")+'PDF</button><button type="button" data-woa="wa">'+ic("message-square")+'واتساب</button><button type="button" data-woa="xls">'+ic("file-spreadsheet")+'Excel</button><span class="sp"></span><button type="button" data-woa="reset">'+ic("undo-2")+'إعادة الضبط</button></div></div>';
  WC.SECS.forEach(function(s){var ls=r.bySec[s[0]],n=ls.filter(function(l){return l.use}).length;
+  if(s[0]==="dev"&&w.devOff){h+='<section class="card wo-sec wo-min" data-sec="dev"><h3>'+H(s[1])+' <small>مستثناة</small></h3><p class="wo-note">الطلبية للاكسسوارات فقط. لإضافة الأجهزة شيل الصح عن «اكسسوارات فقط» بالأعلى.</p></section>';return}
   if(s[0]==="bat"&&!r.batOn&&!ls.length){h+='<section class="card wo-sec wo-min" data-sec="bat"><h3>'+H(s[1])+'</h3>'+secOpts("bat",c)+'</section>';return}
   var st=0;ls.forEach(function(l){if(l.use&&l.tot!=null)st+=l.tot});
   h+='<section class="card wo-sec" data-sec="'+s[0]+'"><h3>'+H(s[1])+' <small>'+n+' بند'+(pr&&st?' — '+fm(st):'')+'</small></h3>'+secOpts(s[0],c)
@@ -140,8 +143,8 @@ async function onA(el){var a=el.getAttribute("data-woa"),w=wo(),p=proj();
 function fname(){var p=proj();return ("طلبية_ورشة_"+String(p&&p.name||"مشروع")).replace(/[^\p{L}\p{N}_ -]+/gu,"").replace(/\s+/g,"_").slice(0,60)}
 function today(){return U().todayStr?U().todayStr():new Date().toISOString().slice(0,10)}
 function paper(){var p=proj(),r=S.r,c=S.ctx,pr=r.wo.prices&&canPrice(),cur=H(p.cur||"");
- var h='<div class="wo-paper"><div class="wo-ph"><div><h1>طلبية ورشة</h1><div class="wo-pm">'+H(p.name||"")+(p.place?' — '+H(p.place):'')+(p.phone?' — <span dir="ltr">'+H(p.phone)+'</span>':'')+'</div></div><div class="wo-pl"><b>UNIPOWER</b><span>'+H(today())+'</span></div></div>';
- var info=[];if(c.doc)info.push((U().TL[c.doc.t]||"")+" "+(c.doc.no||""));if(c.bom)info.push(c.bom.n+" لوح — "+fm(c.bom.kw)+" كيلوواط");if(num(r.wo.str))info.push(num(r.wo.str)+" سترنق");
+ var h='<div class="wo-paper"><div class="wo-ph"><div><h1>طلبية ورشة</h1><div class="wo-pm">'+H(p.name||"")+(p.place?' — '+H(p.place):'')+(p.phone?' — <span dir="ltr">'+H(p.phone)+'</span>':'')+'</div></div><div class="wo-pl">'+(r.wo.brand?'<b>UNIPOWER</b>':'')+'<span>'+H(today())+'</span></div></div>';
+ var info=[];if(c.doc&&!r.wo.devOff)info.push((U().TL[c.doc.t]||"")+" "+(c.doc.no||""));if(c.bom)info.push(c.bom.n+" لوح — "+fm(c.bom.kw)+" كيلوواط");if(num(r.wo.str))info.push(num(r.wo.str)+" سترنق");
  if(info.length)h+='<div class="wo-pi">'+info.map(function(x){return '<bdi>'+H(x)+'</bdi>'}).join(" · ")+'</div>';
  WC.SECS.forEach(function(s){var ls=r.bySec[s[0]].filter(function(l){return l.use});if(!ls.length)return;
   h+='<table><thead><tr><th colspan="'+(pr?6:4)+'" class="wo-psec">'+H(s[1])+'</th></tr><tr><th class="c">#</th><th>الصنف</th><th class="c">الكمية</th><th class="c">الوحدة</th>'+(pr?'<th class="c">السعر</th><th class="c">المجموع</th>':'')+'</tr></thead><tbody>'
@@ -153,7 +156,7 @@ function empty(){if(!S.r.lines.some(function(l){return l.use})){toast("الطل�
 async function busy(el,fn){if(el.disabled)return;el.disabled=true;try{await fn()}catch(e){console.error(e);toast("تعذّر التصدير: "+(e&&e.message||e),"err",6000)}finally{el.disabled=false}}
 async function exportPdf(el){if(empty())return;await busy(el,async function(){var host=document.createElement("div");host.className="wo-phost";host.innerHTML=paper();document.body.appendChild(host);
  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;var blob=await U().makePdf([host.firstChild]);await U().deliver(blob,fname()+".pdf");toast("تم تجهيز PDF الطلبية","ok")}finally{host.remove();try{U().fit()}catch(e){}}})}
-async function exportXls(el){if(empty())return;await busy(el,async function(){var X=await xlsx();var ws=X.utils.aoa_to_sheet(WC.rows(S.r,S.r.wo.prices&&canPrice()));ws["!cols"]=[{wch:18},{wch:4},{wch:44},{wch:9},{wch:8},{wch:11},{wch:12}];
+async function exportXls(el){if(empty())return;await busy(el,async function(){var X=await xlsx();var ws=X.utils.aoa_to_sheet(WC.rows(S.r,S.r.wo.prices&&canPrice(),{project:proj().name}));ws["!cols"]=[{wch:18},{wch:4},{wch:44},{wch:9},{wch:8},{wch:11},{wch:12}];
  var wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};X.utils.book_append_sheet(wb,ws,"طلبية الورشة");var out=X.write(wb,{bookType:"xlsx",type:"array"});
  await U().deliver(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),fname()+".xlsx");toast("تم تجهيز ملف Excel","ok")})}
 var _xl=null;function xlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);if(_xl)return _xl;_xl=new Promise(function(res,rej){var s=document.createElement("script");s.src="solar/lib/xlsx.full.min.js";s.onload=function(){res(window.XLSX)};s.onerror=function(){_xl=null;rej(new Error("مكتبة Excel غير متوفرة"))};document.head.appendChild(s)});return _xl}

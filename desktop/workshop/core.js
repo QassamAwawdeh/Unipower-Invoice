@@ -34,7 +34,7 @@ function int(x,d){var v=Math.round(num(x));return v>0?v:(d||0)}
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function rid(){return "w"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 
-function defaults(){return {v:1,at:0,prices:false,doc:null,sol:null,note:"",
+function defaults(){return {v:1,at:0,prices:false,brand:true,devOff:true,doc:null,sol:null,note:"",
  str:0,fuse:15,dcb:20,mc4:1,kit:{fh:true,fuse:true,dcb:true,spd:true,mc4:true},
  cond:{s:"16",q:1},cable:{on:false,s:"6",red:0,black:0},dcEarth:1,dcBox:L.box[0],
  brk:[],mccb:[],co:{t:"none",p:4,a:63,q:1},acBox:L.box[1],acEarth:1,din:1,trunk:[],
@@ -100,7 +100,7 @@ function build(wo,ctx){wo=norm(wo);ctx=ctx||{};var a=autoLines(wo,ctx),lines=[];
   if(o.q!=null&&o.q!=="")x.q=num(o.q);if(o.n)x.n=o.n;x.off=!!o.off;x.p=o.p!=null&&o.p!==""?num(o.p):null;x.edited=(o.q!=null&&o.q!==""&&num(o.q)!==l.q)||!!o.n;lines.push(x)});
  wo.extra.forEach(function(e){lines.push({key:"x:"+e.id,id:e.id,sec:e.sec||"gen",n:e.n||"",q:num(e.q),u:e.u||"عدد",p:e.p!=null&&e.p!==""?num(e.p):null,auto:false,off:!!e.off})});
  lines.forEach(function(l){if(l.p==null){var c=catFind(ctx.cat,l.n);l.p=c&&c.p!==""&&c.p!=null?num(c.p):(l.sec==="dev"&&ctx.devices?devPrice(ctx.devices,l):null);l.pSrc=l.p!=null?"cat":""}else l.pSrc="own";
-  l.tot=l.p!=null?Math.round(l.p*l.q*100)/100:null;l.use=!l.off&&l.q>0&&String(l.n).trim()!==""});
+  l.tot=l.p!=null?Math.round(l.p*l.q*100)/100:null;l.use=!l.off&&l.q>0&&String(l.n).trim()!==""&&!(l.sec==="dev"&&wo.devOff)});
  var bySec={};SECS.forEach(function(s){bySec[s[0]]=[]});lines.forEach(function(l){(bySec[l.sec]||bySec.gen).push(l)});
  var total=0,missing=0;lines.forEach(function(l){if(!l.use)return;if(l.tot!=null)total+=l.tot;else missing++});
  return {wo:wo,lines:lines,bySec:bySec,total:Math.round(total*100)/100,missing:missing,batOn:a.batOn}}
@@ -108,14 +108,15 @@ function devPrice(devs,l){var m=/^dev:(\d+):/.exec(l.key);if(!m)return null;var 
 
 function fmt(x){var v=Math.round(num(x)*100)/100;return v.toLocaleString("en-US",{maximumFractionDigits:2})}
 /* نص للمشاركة (واتساب) */
-function text(r,o){o=o||{};var t=["طلبية الورشة"+(o.project?" — "+o.project:"")];if(o.place)t.push(o.place);if(o.date)t.push(o.date);
+function text(r,o){o=o||{};var t=[(r.wo.brand?"UNIPOWER — ":"")+"طلبية الورشة"+(o.project?" — "+o.project:"")];if(o.place)t.push(o.place);if(o.date)t.push(o.date);
  SECS.forEach(function(s){var ls=r.bySec[s[0]].filter(function(l){return l.use});if(!ls.length)return;t.push("");t.push("…. "+s[1]+" ….");
   ls.forEach(function(l,i){var line=(i+1)+". "+l.n+" — "+fmt(l.q)+" "+l.u;if(o.prices&&l.p!=null)line+=" × "+fmt(l.p)+" = "+fmt(l.tot);t.push(line)})});
  if(o.prices){t.push("");t.push("المجموع: "+fmt(r.total)+(o.cur?" "+o.cur:"")+(r.missing?" (+"+r.missing+" بند بدون سعر)":""))}
  if(r.wo.note){t.push("");t.push("ملاحظات: "+r.wo.note)}
  return t.join("\n")}
 /* جدول (Excel) */
-function rows(r,prices){var out=[["القسم","#","الصنف","الكمية","الوحدة"].concat(prices?["سعر الوحدة","المجموع"]:[])];
+function rows(r,prices,o){o=o||{};var out=[];if(r.wo.brand)out.push(["UNIPOWER","","طلبية الورشة"+(o.project?" — "+o.project:"")]);else out.push(["","","طلبية الورشة"+(o.project?" — "+o.project:"")]);out.push([]);
+ out.push(["القسم","#","الصنف","الكمية","الوحدة"].concat(prices?["سعر الوحدة","المجموع"]:[]));
  SECS.forEach(function(s){r.bySec[s[0]].filter(function(l){return l.use}).forEach(function(l,i){out.push([s[1],i+1,l.n,l.q,l.u].concat(prices?[l.p==null?"":l.p,l.tot==null?"":l.tot]:[]))})});
  if(prices)out.push(["","","المجموع","","","",r.total]);return out}
 
