@@ -17,7 +17,7 @@ function errText(e){return (e&&e.message)||"تعذّرت العملية"}
 /* ---------- إظهار الأقسام حسب الصلاحيات ---------- */
 var NAVPERM={proj:["projects.view"],ledger:["finance.view"],sales:["invoices.view"],ms:["invoices.view"],solar:["solar.view"],saved:["invoices.view"],cat:["invoices.edit","settings.manage"],admin:["users.view","audit.view","organization.manage","users.invite"],claims:["claims.view","equipment.view"]};
 var VIEWKEY={p:"proj",l:"ledger",u:"sales",m:"ms",s:"solar",adm:"admin",cl:"claims"};
-function allowed(k){var ps=NAVPERM[k];if(!ps)return true;if(!O.active())return false;return P.any(ps)}
+function allowed(k){var ps=NAVPERM[k];if(!ps)return true;if(!O.active()&&!window.UNI_LOCAL_ONLY)return false;return P.any(ps)}
 window.uiCanView=function(v){if(!window.uiGate||!window.uiGate.isUnlocked())return true;var k=VIEWKEY[v];if(k&&!allowed(k)){toast("ليست لديك صلاحية لهذا القسم","warn");return false}return true};
 function applyPerms(){
  document.querySelectorAll("[data-go]").forEach(function(b){var k=b.dataset.go;if(NAVPERM[k])b.hidden=!allowed(k)});

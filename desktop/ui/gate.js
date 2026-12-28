@@ -181,7 +181,15 @@ async function periodic(){if(!unlocked||!A.session())return;if(!C.online()){if(!
  catch(e){if(e.code==="session_expired")return;if(e.code==="offline"){if(!O.offlineAllowed())show("offline",{first:false});return}console.warn(e)}}
 
 window.uiGate={check:check,show:show,lock:lock,isUnlocked:function(){return unlocked},state:function(){return unlocked?"unlocked":state.screen},recheck:periodic,resizeImg:resizeImg};
-function boot(){G=document.createElement("div");G.id="ugate";G.setAttribute("role","dialog");G.setAttribute("aria-modal","true");document.body.appendChild(G);document.body.classList.add("g-locked");
+/* النسخة التجريبية: محلي فقط — بدون دخول ولا سحابة ولا مزامنة (بياناتها بمجلد منفصل على الجهاز) */
+var LOCAL_DENY=/^(member\.|organization\.|invitation\.|join_request\.|owner\.|device\.|audit\.|dev\.)/;
+function bootLocal(){G=document.createElement("div");G.id="ugate";G.hidden=true;document.body.appendChild(G);
+ var P=window.PermissionService;if(P){P.can=function(p){return !LOCAL_DENY.test(String(p||""))}}
+ window.UniSync&&window.UniSync.stop&&window.UniSync.stop();
+ unlocked=true;document.body.classList.add("u-local-only");
+ try{C.emit("unlocked",{offline:true,local:true,context:null,first:true})}catch(e){console.warn(e)}
+ setTimeout(function(){if(window.uiToast)window.uiToast("نسخة تجريبية — تعمل على هذا الجهاز فقط، بدون سحابة","info",6000)},1200)}
+function boot(){if(window.UNI_LOCAL_ONLY)return bootLocal();G=document.createElement("div");G.id="ugate";G.setAttribute("role","dialog");G.setAttribute("aria-modal","true");document.body.appendChild(G);document.body.classList.add("g-locked");
  bind();show("loading");A.init().then(check);
  timer=setInterval(periodic,(window.UNI_CLOUD_CONFIG&&window.UNI_CLOUD_CONFIG.recheck)||300000);
  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")periodic()})}
