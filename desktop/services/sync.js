@@ -168,6 +168,7 @@ function eqpVal(e){return {project:e.project||null,serial:e.serial||"",active:e.
 // تعديل محلي حصل أثناء دورة المزامنة (بعد الجمع): لا نكتب فوقه صدى ما رفعناه نحن
 function newerLocal(t,key,r,b,ctx){var k=t+"|"+key,CS=window.ClaimsStore;if(!CS||!b[k]||r.rev!==b[k].rev||r.del)return false;
  var cur=t==="clm"?CS.get(key):CS.eq(key);if(!cur)return false;var h=hash(t==="clm"?clmVal(cur):eqpVal(cur));return h!==b[k].h}
+var ECHO_SKIP={prj:1,pfin:1,pay:1,exp:1,led:1};
 async function applyRows(rows,b,ctx,opt){
  opt=opt||{};var u=U(),PR=u.prGet(),prCh=false,solCh=false,docCh=false,clmCh=false,open=u.openKeys?u.openKeys():{};
  var sol=ctx.solar&&ctx.solar.projects?ctx.solar:{settings:null,projects:{},last:null,tpl:[],hist:{}};if(!sol.projects)sol.projects={};
@@ -177,6 +178,8 @@ async function applyRows(rows,b,ctx,opt){
  var byId={};Object.keys(b).forEach(function(k){if(k.indexOf("doc|")===0&&b[k].id)byId[b[k].id]=k.slice(4)});
  for(var i=0;i<rows.length;i++){var r=rows[i],d=r.del?null:r.data,k;
   if(r.t==="doc"||r.t==="dpriv")k="doc|"+(byId[r.key]||"");else k=r.t+"|"+r.key;
+  // صدى تعديل رفعه هذا الجهاز نفسه (نفس المراجعة): البيانات عندنا أصلاً — لا نعيد تطبيقها حتى لا تُمسح تعديلات أحدث أو تُعاد رسم الشاشة
+  if(ECHO_SKIP[r.t]&&!opt.full&&!opt.fromConflict&&!r.del&&b[k]&&b[k].h&&b[k].rev===r.rev)continue;
   // تعديل محلي لم يُرفع بعد على نفس العنصر = تعارض (لا يُمسح)
   if(!opt.fromConflict&&!opt.full&&ctx.L[k]&&b[k]&&ctx.L[k].h!==b[k].h&&r.rev!==b[k].rev&&r.t!=="dpriv"){keepConflict(r.t,r.key,ctx.L[k].val||null,"عُدّل على جهاز آخر وعلى هذا الجهاز",k)}
   switch(r.t){

@@ -20,7 +20,7 @@ def new_page(b, w=390, h=844, mobile=True, dark=False, errs=None, name="M", andr
     if mobile: kw.update(is_mobile=True, has_touch=True, device_scale_factor=2.625)
     c = b.new_context(**kw); q = c.new_page(); q.add_init_script(CFG)
     if android: q.add_init_script(ANDROID_MOCK)
-    if errs is not None: q.on("pageerror", lambda e: errs.append(name + ": " + str(e)))
+    if errs is not None: q.on("pageerror", lambda e: errs.append(name + ": " + str(e) + ((" @" + (e.stack or "").split("\n")[1].strip()) if os.environ.get("ESTACK") and e.stack else "")))
     q.goto(URL); q.wait_for_selector("#g-login", timeout=20000); return q
 ANDROID_MOCK = """window.__back=[];window.__exitApp=0;window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{
  App:{getInfo:async()=>({version:'2.3.0'}),addListener:(ev,f)=>{(window.__capL=window.__capL||{})[ev]=f;return Promise.resolve({remove(){}})},exitApp:()=>{window.__exitApp++},minimizeApp:()=>{window.__exitApp++}},

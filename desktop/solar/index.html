@@ -1069,7 +1069,7 @@ const store={db:null,uid:null,col:null,
  async init(){try{if(!window.claude||!claude.use)return;const db=await claude.use('db');const user=await claude.use('user');const id=user?await user.id():null;if(db&&id){this.db=db;this.uid=id;this.col=db.collection('data/users/'+id);}}catch(e){}},
  async load(){if(!this.col)return null;try{const snap=await this.col.get();const out={settings:null,projects:{},last:null};snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==='settings'){out.settings=v.data;out.last=v.last||null;}else if(d.id.startsWith('p_')&&v.data)out.projects[v.data.id]=v.data;});return out;}catch(e){return null}},
  async saveSettings(){LS.set('spd.settings',S);localStore.save();if(this.col){try{await this.col.doc('settings').set({data:S,last:P?P.id:null})}catch(e){toast('تعذّر حفظ الإعدادات على الحساب، محفوظة على هذا الجهاز')}}},
- async saveProject(p){p.updated=Date.now();try{histPush('حفظ تلقائي')}catch(e){}projects[p.id]=clone(p);LS.set('spd.projects',projects);LS.set('spd.last',p.id);localStore.save();if(LOCAL)return true;if(this.col){try{await this.col.doc('p_'+p.id).set({data:p});await this.col.doc('settings').set({data:S,last:p.id});}catch(e){return false}}return true;},
+ async saveProject(p){p.updated=Date.now();try{p.bom=bomOf(p)}catch(e){}try{histPush('حفظ تلقائي')}catch(e){}projects[p.id]=clone(p);LS.set('spd.projects',projects);LS.set('spd.last',p.id);localStore.save();if(LOCAL)return true;if(this.col){try{await this.col.doc('p_'+p.id).set({data:p});await this.col.doc('settings').set({data:S,last:p.id});}catch(e){return false}}return true;},
  async delProject(id){delete projects[id];LS.set('spd.projects',projects);localStore.save();if(this.col){try{await this.col.doc('p_'+id).delete()}catch(e){}}}
 };
 let saveT=null,setT=null;
@@ -1607,6 +1607,13 @@ function tplUse(i){const t=TPL[i];if(!t)return;const n=Math.max(1,Math.round(+$(
 function histDlg(){const a=(HIST[P.id]||[]).slice().reverse();tool('سجل نسخ المشروع',`<p class="note">تُحفظ نسخة تلقائياً كل 10 دقائق تقريباً أثناء العمل، ونسخة عند «حفظ الآن» أو «حفظ باسم». آخر 25 نسخة.</p>
  ${a.length?`<table>${a.map((v,i)=>{let q={};try{q=JSON.parse(v.s)}catch(e){}return `<tr><td><b>${new Date(v.t).toLocaleString('en-GB')}</b><br><small>${esc(v.l)} · ${q.n||''} لوح · ميل ${q.tilt||''}°</small></td><td style="text-align:end"><button class="btn sm" data-hrest="${v.t}">استرجاع</button></td></tr>`}).join('')}</table>`:'<p class="note">لا توجد نسخ محفوظة بعد.</p>'}`);}
 function histRestore(t){const v=(HIST[P.id]||[]).find(x=>x.t===+t);if(!v)return;histPush('قبل الاسترجاع',true);UND.push(JSON.stringify(P));RED=[];restoreSnap(v.s);$('#dlgTool').close();toast('تم استرجاع النسخة (يمكنك التراجع)');}
+/* ملخص الطلبية لطلبية الورشة في التطبيق (الحديد، القواعد، البراغي، المرابط) */
+function bomOf(p){const Q=fixProject(clone(Object.assign({},p,{bom:undefined}))),MM=build(S,Q),stl=steel(S,Q,MM),c=MM.counts;
+ const plate=Q.foot==='pile'?'أوتاد تثبيت أرضية':Q.foot==='block'?'كتل خرسانية للقاعدة':`قاعدة ${Q.plate.a}×${Q.plate.a}×${Q.plate.t} مم`;
+ return {v:1,at:Date.now(),n:Q.n,kw:Math.round((c.kw||0)*100)/100,panel:(getPanel(S,Q.panel)||{}).name||'',mount:S.mount,
+  steel:stl.rows.map(r=>({n:String(r.p.name||''),bar:+r.p.bar||6,bars:r.bars,pcs:r.pieces,kg:Math.round(r.kg*10)/10})),
+  end:S.mount==='clamp'?(c.endClamp||0):0,mid:S.mount==='clamp'?(c.midClamp||0):0,pbolt:S.mount==='clamp'?0:Q.n*4,
+  plates:{n:c.plates||0,lbl:plate},bolts:{n:c.bolts||0,lbl:Q.plate.bolt||'براغي تثبيت'}};}
 function metrics(p){try{const Q=fixProject(clone(p)),MM=build(S,Q),stl=steel(S,Q,MM),c=check(S,Q,MM);return {ok:1,name:Q.name,type:KNAME(Q),n:Q.n,kw:MM.counts.kw,w:MM.info.footW,d:MM.info.footD,kg:stl.tot.kg,bars:stl.tot.bars,cost:stl.grand,um:Math.max(0,...c.rows.map(r=>r.u)),pts:MM.plates.length,mem:MM.members.length};}catch(e){return {ok:0,name:p.name};}}
 function cmpDlg(){const opts=`<option value="cur">المشروع الحالي: ${esc(P.name)}</option>`+Object.values(projects).filter(p=>p.id!==P.id).map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(KNAME(p))}، ${p.n} لوح)</option>`).join('');
  tool('مقارنة تصميمين',`<div class="row"><label>أ <select id="cA">${opts}</select></label><label>ب <select id="cB">${opts}</select></label></div><div id="cOut"></div>`);const sel=$('#cB');if(sel.options.length>1)sel.selectedIndex=1;cmpRun();}
@@ -1944,7 +1951,7 @@ function drawIcon(){const c=document.createElement('canvas');c.width=c.height=25
 /* stacked tables label */
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
 /* ---------------- init ---------------- */
-function loadProject(){if(!_restoring)snapReset();camFitKey='';setTitle();renderSide();recompute();LS.set('spd.last',P.id);}
+function loadProject(){if(!_restoring)snapReset();camFitKey='';setTitle();renderSide();recompute();LS.set('spd.last',P.id);if(!P.bom&&projects[P.id]){const id=P.id;setTimeout(()=>{if(P&&P.id===id&&!P.bom){try{store.saveProject(P)}catch(e){}}},800)}}
 (async function boot(){
  if(LOCAL){const d=await localStore.load();if(d){if(d.settings)LS.set('spd.settings',d.settings);if(d.projects)LS.set('spd.projects',d.projects);if(d.last)LS.set('spd.last',d.last);if(d.tpl)TPL=d.tpl;if(d.hist)HIST=d.hist;}}
  const ls=LS.get('spd.settings');if(ls){S=mergeDeep(clone(DEF_SETTINGS),ls);addPan();}projects=LS.get('spd.projects')||{};
