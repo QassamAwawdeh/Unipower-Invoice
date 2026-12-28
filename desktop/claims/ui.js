@@ -268,7 +268,7 @@ function itemsHtml(cl,c,ed){var f=cl.fin,det=f.mode==="detailed";
  if(cl.status==="approved"||cl.status==="issued"){var rq=(cl.fin.items||[]).filter(function(it){return it.toProject==="requested"&&!((cl.col||{}).applied||{})[it.id]});
   if(rq.length&&cl.project)h+='<div class="cl-note">'+ic("info")+' '+rq.length+' بند إضافي مطلوب إضافته لقيمة المشروع.'+(can("claims.update_project_value")?' <button type="button" data-cl="applyvalue">إضافتها للمشروع (بموافقة صريحة)</button>':' يحتاج صلاحية «تعديل قيمة المشروع من مطالبة».')+'</div>'}
  return h}
-function itBtns(i){return '<span class="ib"><button type="button" class="icon ghost" data-ia="dup" data-i="'+i+'" aria-label="نسخ البند">'+ic("copy")+'</button><button type="button" class="icon ghost" data-ia="del" data-i="'+i+'" aria-label="حذف البند">'+ic("trash-2")+'</button></span>'}
+function itBtns(i){var n=((cur()||{}).fin||{}).items||[];return '<span class="ib">'+(i>0?'<button type="button" class="icon ghost" data-ia="up" data-i="'+i+'" aria-label="نقل البند للأعلى">'+ic("arrow-up")+'</button>':'')+(i<n.length-1?'<button type="button" class="icon ghost" data-ia="down" data-i="'+i+'" aria-label="نقل البند للأسفل">'+ic("arrow-down")+'</button>':'')+'<button type="button" class="icon ghost" data-ia="dup" data-i="'+i+'" aria-label="نسخ البند">'+ic("copy")+'</button><button type="button" class="icon ghost" data-ia="del" data-i="'+i+'" aria-label="حذف البند">'+ic("trash-2")+'</button></span>'}
 function prevHtml(cl,c,ed){var f=cl.fin,p=proj(cl.project),h='<div class="cl-g2">'+sel("fin.prevMode","الدفعات السابقة في المطالبة",f.prevMode||"none",[["none","لا تُذكر"],["project","من حسابات المشروع (المحصّل فعلياً)"],["manual","إدخال يدوي"]].filter(function(x){return x[0]!=="project"||p}),!ed)
   +(f.prevMode==="manual"?inp("fin.prevPaid","قيمة الدفعات السابقة",f.prevPaid,"text",'dir="ltr" inputmode="decimal"',!ed):'<span></span>')+'</div>';
  var M=function(x){return x==null?"—":CC.fmt(x,c.dec)};
@@ -426,10 +426,11 @@ document.addEventListener("click",async function(e){var t=e.target;if(!t.closest
  var vw=t.closest("[data-clview]");if(vw){V.view=vw.dataset.clview;V.viewSet=true;keepUi();renderList();return}
  var mn=t.closest("[data-clmenu]");if(mn){rowMenu(mn.dataset.clmenu,mn);return}
  var tg=t.closest("[data-tg]");if(tg){V.open[tg.dataset.tg]=!V.open[tg.dataset.tg];keepScroll(renderEdit);return}
- var mt=t.closest("[data-mt]");if(mt){V.mtab=mt.dataset.mt;renderEdit();return}
+ var mt=t.closest("[data-mt]");if(mt){V.mtab=mt.dataset.mt;if(V.mtab==="pv")V.hidePv=false;renderEdit();return}
  var z=t.closest("[data-z]");if(z){var cz=V.zoom||parseFloat(($("cl-pages")||{style:{}}).style.zoom)||.6;V.zoom=z.dataset.z==="fit"?null:Math.max(.3,Math.min(2,cz+(z.dataset.z==="+"?.1:-.1)));keepUi();fitZoom();return}
  var ac=t.closest("[data-act]");if(ac){action(ac.dataset.act);return}
- var ia=t.closest("[data-ia]");if(ia){var cl=cur();var i=+ia.dataset.i;if(ia.dataset.ia==="del")cl.fin.items.splice(i,1);else{var cp=JSON.parse(JSON.stringify(cl.fin.items[i]));cp.id=rid();cl.fin.items.splice(i+1,0,cp)}touch(cl,2);return}
+ var ia=t.closest("[data-ia]");if(ia){var cl=cur();var i=+ia.dataset.i;if(ia.dataset.ia==="up"||ia.dataset.ia==="down"){/* بديل السحب للمس */var j=ia.dataset.ia==="up"?i-1:i+1;if(j<0||j>=cl.fin.items.length)return;var tmp=cl.fin.items[i];cl.fin.items[i]=cl.fin.items[j];cl.fin.items[j]=tmp;touch(cl,2);return}
+  if(ia.dataset.ia==="del")cl.fin.items.splice(i,1);else{var cp=JSON.parse(JSON.stringify(cl.fin.items[i]));cp.id=rid();cl.fin.items.splice(i+1,0,cp)}touch(cl,2);return}
  var ta=t.closest("[data-ta]");if(ta){var cl2=cur();if(ta.dataset.ta==="del"){cl2.fin.terms.splice(+ta.dataset.i,1);touch(cl2,2)}else scheduleDlg(+ta.dataset.i);return}
  var aa=t.closest("[data-aa]");if(aa){annexAct(aa.dataset.aa,+aa.dataset.i);return}
  var wa=t.closest("[data-wa]");if(wa){var cl3=cur(),r=cl3.body.annex.rows[+wa.dataset.i];r.warranties=r.warranties||[];if(wa.dataset.wa==="add")r.warranties.push({type:r.warranties.length?"performance":"product",dur:"",unit:"y",basis:"install"});else r.warranties.splice(+wa.dataset.j,1);touch(cl3,2);return}

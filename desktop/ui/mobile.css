@@ -1,0 +1,392 @@
+/* =====================================================================
+   UniPower 2.3 — تجربة الهاتف (Mobile Experience)
+   يُحمَّل بعد theme.css. كل القواعد داخل استعلامات الحجم أو بأصناف يضيفها
+   mobile.js، فلا يتغيّر شكل الكمبيوتر الواسع. لا تؤثر على الطباعة (@media screen).
+   الحدود: ≤760 هاتف (شريط سفلي) · ≤900 المحرر بعمود واحد · ≤500 ارتفاعاً = هاتف أفقي
+   ===================================================================== */
+:root{
+ --mobile-page-padding:clamp(10px,3.4vw,16px);
+ --mobile-card-padding:clamp(12px,3.6vw,16px);
+ --mobile-gap:10px;
+ --mobile-header-height:56px;           /* يُقاس فعلياً بواسطة mobile.js */
+ --mobile-bottom-nav-height:0px;        /* يُقاس فعلياً (0 عند عدم ظهوره) */
+ --mobile-control-height:46px;
+ --mobile-radius:14px;
+ --mobile-viewport-height:100vh;        /* يُحدَّث من visualViewport */
+ --mobile-keyboard-height:0px;
+ --m-safe-b:env(safe-area-inset-bottom,0px);
+ --m-safe-t:env(safe-area-inset-top,0px);
+ /* طبقات العرض */
+ --z-sticky:20;--z-hdr:45;--z-bot:70;--z-sheet:90;--z-pop:120;--z-modal:150;--z-dlg:310;--z-busy:410;--z-confirm:420;--z-toast:600
+}
+@supports (height:100dvh){:root{--mobile-viewport-height:100dvh}}
+
+/* ---------- عامة (كل الأحجام): إصلاحات لا تغيّر شكل الكمبيوتر ---------- */
+/* نوافذ المشاريع القديمة كانت بلا حد للارتفاع: تمرير داخلي بدل خروج زر الحفظ */
+#pmbox{max-height:calc(var(--mobile-viewport-height) - 28px);overflow-y:auto;overscroll-behavior:contain}
+#u-dlg .box{max-height:calc(var(--mobile-viewport-height) - 32px);overflow-y:auto;overscroll-behavior:contain}
+.uadm-dlg .bd{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.u-bellpop{overscroll-behavior:contain}
+#u-more .sheet{max-height:min(85vh,calc(var(--mobile-viewport-height) - 16px));display:flex;flex-direction:column;overflow:hidden}
+@supports (height:85dvh){#u-more .sheet{max-height:min(85dvh,calc(var(--mobile-viewport-height) - 16px))}}
+#u-more .m-sh{display:flex;align-items:center;gap:8px;padding:0 4px 6px}
+#u-more .m-sh b{flex:1;font-size:16px}
+#u-more .sheet button.m-x{all:unset;box-sizing:border-box;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;cursor:pointer;color:var(--u-text2);padding:0}
+#u-more .sheet button.m-x:hover{background:var(--u-hover)}
+#u-more .m-sb{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:4px}
+#u-more .m-gt{font-size:12px;font-weight:700;color:var(--u-text3);padding:10px 12px 4px;letter-spacing:.2px}
+#u-more .m-g:empty,#u-more .m-gs:has(.m-g:empty){display:none}
+/* أهم إصلاح عام: الأرقام والنصوص الطويلة لا توسّع الصفحة */
+.u-badge,.bdg{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.u-curbar small,.u-note,.pwarn,.g-note,.adm-note,.cl-note,.u-toast{overflow-wrap:anywhere}
+#upd{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center}
+#upd #updT{overflow-wrap:anywhere}
+.u-ctip{white-space:normal;max-width:min(320px,calc(100vw - 16px))}
+#tipx{max-width:min(320px,calc(100vw - 16px))!important}
+/* بطاقات المطالبات: النصوص الطويلة (اسم المشروع) تلتف داخل البطاقة */
+.cl-card,.cl-card *{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#sLogo,#stPrev{max-width:100%;height:auto!important;max-height:110px;object-fit:contain}
+#sLogo{max-height:54px}
+/* حالة القفل أثناء النوافذ: الخلفية لا تتمرر */
+html.m-lock,html.m-lock body{overflow:hidden!important;overscroll-behavior:none}
+/* شريط تبويبات المحرر (يظهر فقط عند العمود الواحد) */
+.m-etabs{display:none}
+.m-lbl,.m-ltot{display:none}
+.m-more-btn{display:none!important}
+
+@media screen and (max-width:1100px){
+ body.ui17 .psubs,.psubs{flex-wrap:wrap!important;overflow:visible!important}
+ body.ui17 .psubs button{flex:1 1 auto}
+ body.ui17 .u-tabs,.u-tabs{flex-wrap:wrap!important;overflow:visible!important}
+ .u-set nav{flex-wrap:wrap!important;overflow:visible!important}
+ .u-set nav button{flex:1 1 auto}
+}
+/* =====================================================================
+   المحرر بعمود واحد (≤900): تبويبا «إدخال البيانات / معاينة المستند»
+   ===================================================================== */
+@media screen and (max-width:900px){
+ body.ui17 #viewU,body.ui17 #viewM{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ body.ui17 #viewU .u-split,body.ui17 #viewM .u-split{display:none!important}
+ .m-etabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--u-sunken);border:1px solid var(--u-border);border-radius:14px;position:sticky;top:var(--mobile-header-height);z-index:var(--z-sticky)}
+ body.ui17 .m-etabs button{all:unset;box-sizing:border-box;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;font-weight:700;font-size:14px;color:var(--u-text2);cursor:pointer;text-align:center}
+ body.ui17 .m-etabs button.on{background:var(--u-surface);color:var(--u-blue);box-shadow:var(--u-shadow1)}
+ body.ui17 .m-etabs button:focus-visible{box-shadow:var(--u-focus)}
+ /* الإدخال: نخفي المعاينة. المعاينة: نخفي أقسام النموذج ونُبقي شريط الإجراءات (حفظ/تصدير) */
+ [data-mpane="form"]>.card.prev{display:none!important}
+ [data-mpane="pv"]>.card.form>*:not(.u-etb){display:none!important}
+ [data-mpane="pv"]>.card.form{border-radius:var(--u-r-card)}
+ [data-mpane="pv"]>.card.form>.u-etb{border-bottom:0;border-radius:var(--u-r-card)}
+ body.ui17 .card.prev{position:static!important}
+ body.ui17 .card.prev .scroll{max-height:none!important;padding:10px!important}
+ .u-etb{top:calc(var(--mobile-header-height) + 56px)!important}
+}
+
+/* =====================================================================
+   الهاتف (≤760)
+   ===================================================================== */
+@media screen and (max-width:760px){
+ :root{--mobile-bottom-nav-height:60px}
+ /* --- الإطار العام --- */
+ #u-view{padding:12px var(--mobile-page-padding) calc(var(--mobile-bottom-nav-height) + var(--m-safe-b) + 24px)!important}
+ #u-view>*,#u-view .wrap>*{min-width:0}
+ #u-hdr{padding-inline:var(--mobile-page-padding)!important;top:0}
+ #u-hdr .h-title{flex:1 1 0;min-width:56px}
+ #u-hdr{flex-wrap:nowrap!important}
+ #u-hdr .h-title b{font-size:17px}
+ #u-hdr{column-gap:2px!important}
+ #u-hdr .icon,#u-hdr>button,#u-hdr .u-bellwrap>button{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;padding:0!important;flex:none}
+ #u-hdr .sp{flex:1 1 0;min-width:0}
+ /* شريط المشروع المرتبط يخص المحررات فقط */
+ body:not([data-view="u"]):not([data-view="m"]) #projbar{display:none!important}
+ body.ui17 #projbar:not([hidden]){flex-wrap:wrap;border-radius:12px;padding:6px 8px;row-gap:6px}
+ body.ui17 .wrap>#projbar:not([hidden]){display:flex;grid-column:1/-1;max-width:none;margin:0}
+ body.ui17 .wrap>#projbar .pbt{cursor:pointer}
+ body.ui17 #projbar .pbt,body.ui17 #projbar .pbt *{flex:1 1 100%;min-width:0;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+ body.ui17 #projbar button{flex:1 1 auto;min-height:36px}
+ /* --- الشريط السفلي --- */
+ #u-bot{height:calc(var(--mobile-bottom-nav-height) + var(--m-safe-b))!important;z-index:var(--z-bot)}
+ #u-bot button{min-width:0;min-height:48px;padding:4px 2px!important;font-size:11.5px!important;line-height:1.25;text-align:center;overflow:hidden}
+ #u-bot button>span,#u-bot button{white-space:nowrap;text-overflow:ellipsis}
+ #u-bot button.on{font-weight:700}
+ html.m-kb #u-bot,html.m-kb .u-devpill,html.m-kb #u-toasts{display:none!important}
+ html.m-kb #u-view{padding-bottom:16px!important}
+ /* --- الإشعارات والرسائل العائمة فوق الشريط السفلي --- */
+ #u-toasts{inset-inline:10px!important;bottom:calc(var(--mobile-bottom-nav-height) + var(--m-safe-b) + 10px)!important;max-width:none!important;max-height:40vh;overflow:hidden}
+ #upd{bottom:calc(var(--mobile-bottom-nav-height) + var(--m-safe-b) + 10px)!important;z-index:var(--z-sheet)!important;left:12px!important;right:12px!important;transform:none!important}
+ #upd button{min-height:40px}
+ .u-devpill{bottom:calc(var(--mobile-bottom-nav-height) + var(--m-safe-b) + 10px)!important}
+ body.ui17 .u-bellpop{position:fixed!important;top:calc(var(--mobile-header-height) + 4px)!important;inset-inline:8px!important;width:auto!important;max-height:calc(var(--mobile-viewport-height) - var(--mobile-header-height) - var(--mobile-bottom-nav-height) - var(--m-safe-b) - 16px)!important}
+ /* --- عناوين الأقسام --- */
+ .u-ph{margin-bottom:14px;align-items:flex-start}
+ .u-ph h1{font-size:22px}
+ .u-ph>div:first-child{min-width:0;flex:1 1 100%}
+ .u-ph h1,.u-ph p{overflow-wrap:anywhere}
+ body.ui17 .u-ph button{min-height:44px}
+ /* --- التبويبات: صفوف متعددة بدل السحب الأفقي --- */
+ body.ui17 .u-tabs,.u-tabs{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,118px),1fr));gap:4px;overflow:visible!important;border-bottom:0;padding:4px;background:var(--u-sunken);border:1px solid var(--u-border);border-radius:14px}
+ body.ui17 .u-tabs button{white-space:normal;justify-content:center;text-align:center;min-height:42px;padding:6px 8px;border-radius:10px;border-bottom:0;font-size:13px;line-height:1.3;box-sizing:border-box}
+ body.ui17 .u-tabs button.on{background:var(--u-surface);box-shadow:var(--u-shadow1);color:var(--u-blue);border-bottom:0}
+ /* --- الحقول وأهداف اللمس --- */
+ #u-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),#u-main select,#u-main textarea,
+ .uadm-dlg input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.uadm-dlg select,.uadm-dlg textarea,
+ .mbox input:not([type=checkbox]):not([type=radio]):not([type=file]),.mbox select,.mbox textarea{font-size:16px!important;min-height:var(--mobile-control-height)}
+ #u-main textarea,.uadm-dlg textarea,.mbox textarea{min-height:88px}
+ #u-main input[type=date],.uadm-dlg input[type=date]{min-width:0;width:100%}
+ #u-main select,.uadm-dlg select{max-width:100%}
+ #u-main button,.uadm-dlg button,.mbox button{min-height:40px}
+ body.ui17 button.sm{min-height:36px!important}
+ .g-f,label{min-width:0}
+ /* --- الرئيسية --- */
+ .u-banner{height:auto!important;min-height:150px;margin-bottom:16px}
+ .u-banner .bn-in{padding:18px!important;align-items:center;min-height:150px;box-sizing:border-box}
+ .u-banner .bn-in>div{min-width:0}
+ .u-banner h1,.u-banner p{overflow-wrap:anywhere}
+ .u-qa{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));overflow:visible!important;margin:0 0 16px!important;padding:0!important;gap:8px}
+ .u-qa button{width:100%!important;flex:none!important;justify-content:center;min-height:48px!important;white-space:normal;line-height:1.3;text-align:center}
+ .u-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;gap:10px!important;margin-bottom:16px}
+ .u-kpi .k-v{font-size:clamp(17px,5vw,21px)!important}
+ .u-grid2,.u-grid3{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+ .u-panel{padding:14px var(--mobile-card-padding)}
+ .u-panel .p-h{flex-wrap:wrap}
+ .hb-r{grid-template-columns:minmax(80px,34%) minmax(0,1fr) auto}
+ .u-mrow{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+ .u-curbar{gap:8px}
+ /* --- المشاريع --- */
+ body.ui17 .pgrid,.pgrid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ body.ui17 .pcard{padding:14px var(--mobile-card-padding)}
+ body.ui17 .pcard h3{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.4}
+ body.ui17 .pcard:hover{transform:none}
+ .pc-money{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pc-menu>button{width:44px!important;min-width:44px!important;min-height:44px!important}
+ .pgrid.list .pcard{grid-template-columns:minmax(0,1fr)!important}
+ .u-tools{gap:8px}
+ .u-tools .srch{flex:1 1 100%!important;max-width:none!important;min-width:0!important}
+ body.ui17 .u-tools select,.u-tools select{flex:1 1 calc(50% - 4px);min-width:0!important;width:auto}
+ .u-pop{max-width:calc(100vw - 24px);max-height:min(60vh,calc(var(--mobile-viewport-height) - 120px));overflow-y:auto;overscroll-behavior:contain}
+ .u-pop button{min-height:44px!important;white-space:normal;text-align:start}
+ body.ui17 .ptop{flex-wrap:wrap;gap:8px}
+ body.ui17 .ptop h2{flex:1 1 100%;order:-1;font-size:20px;overflow-wrap:anywhere;min-width:0}
+ body.ui17 .ptop button{min-height:44px}
+ body.ui17 .psubs,.psubs{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr));overflow:visible!important;flex-wrap:wrap}
+ body.ui17 .psubs button{white-space:normal;min-height:42px;padding:6px 6px;font-size:13px;line-height:1.25}
+ body.ui17 .kpis,.kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))!important}
+ body.ui17 .kpi b{font-size:18px;overflow-wrap:anywhere}
+ body.ui17 .pfrm,.pfrm{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))!important}
+ .pfrm button{width:100%}
+ #viewP div[style*="display:flex"],#viewL div[style*="display:flex"],.u-panel div[style*="display:flex"]{flex-wrap:wrap!important}
+ #viewP div[style*="display:flex"]>button{flex:1 1 auto;white-space:normal}
+ /* --- السجل المالي --- */
+ .u-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr))}
+ .u-presets button{white-space:normal;min-height:40px!important}
+ /* --- الإعدادات --- */
+ .u-set{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+ .u-set nav{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));overflow:visible!important;position:static!important;gap:4px}
+ .u-set nav button{white-space:normal;min-height:44px;line-height:1.3;text-align:start}
+ .u-rng{grid-template-columns:minmax(0,1fr) 52px}
+ .u-rng>label,.u-rng>span:first-child{grid-column:1/-1}
+ .u-kv{grid-template-columns:minmax(90px,38%) minmax(0,1fr)}
+ .u-kv>*{min-width:0;overflow-wrap:anywhere}
+ body.ui17 .setrow button,body.ui17 .setrow label.btn{min-height:44px;flex:1 1 140px}
+ /* --- الإدارة والحساب --- */
+ .adm-cards{grid-template-columns:minmax(0,1fr)!important}
+ .adm-perms{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+ .adm-filters{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+ .adm-filters select,.adm-filters input{width:100%!important;min-width:0!important}
+ .adm-det{max-width:none}
+ .adm-head{flex-wrap:wrap}
+ .adm-who{flex-wrap:wrap}
+ .adm-who>div{min-width:0}
+ .adm-who b,.adm-who small{overflow-wrap:anywhere}
+ .sw{align-items:flex-start;line-height:1.5}
+ .sw i{margin-top:2px}
+ .dev-roles{grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))}
+ .dev-tool{flex-wrap:wrap}
+ .dev-tbl th{width:38%}
+ .s2-counts{grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr))}
+ /* --- النوافذ --- */
+ /* 1) التأكيد والتنبيه: في المنتصف */
+ #u-dlg{padding:12px}
+ #u-dlg .box{padding:18px;width:min(480px,100%)}
+ #u-dlg .ft{position:sticky;bottom:-18px;background:var(--u-surface);padding-top:10px}
+ #u-dlg .ft button{flex:1 1 auto;min-height:46px}
+ /* 2) نوافذ الإدارة والإدخال: كبيرة بارتفاع الشاشة المتاح، والرأس والتذييل ثابتان */
+ .uadm-dlg{padding:8px;align-items:end;place-items:end center}
+ .uadm-dlg .box{width:100%!important;max-height:calc(var(--mobile-viewport-height) - 16px)!important;border-radius:20px}
+ .uadm-dlg .box.wide{height:calc(var(--mobile-viewport-height) - 16px)}
+ .uadm-dlg .hd{padding:12px 14px}
+ .uadm-dlg .hd h3{font-size:16px;overflow-wrap:anywhere}
+ .uadm-dlg .hd button{min-width:44px;min-height:44px}
+ .uadm-dlg .bd{padding:14px}
+ .uadm-dlg .ft{padding:10px 14px calc(10px + var(--m-safe-b));flex-wrap:wrap}
+ .uadm-dlg .ft button{flex:1 1 auto;min-height:46px}
+ .uadm-dlg .ft .m-err{flex:1 1 100%}
+ /* 3) النوافذ القديمة (المستندات المحفوظة، الأصناف، حفظ كنسخة، حول، الإعدادات، المشاريع) */
+ body.ui17 #modal,body.ui17 #cmodal,body.ui17 #smodal,body.ui17 #amodal,body.ui17 #setmodal,body.ui17 .pm{padding:8px!important;align-items:flex-end!important}
+ body.ui17 .mbox,body.ui17 .pm .mbox,#pmbox{width:100%!important;max-height:calc(var(--mobile-viewport-height) - 16px)!important;padding:14px!important;border-radius:20px!important;overflow:hidden}
+ #pmbox{overflow-y:auto!important}
+ .mh{flex-wrap:wrap}
+ .mh button{min-height:44px;min-width:44px}
+ #mlist,#clist{flex:1 1 auto;min-height:0;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain}
+ #ltabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr));gap:6px}
+ #ltabs .tab{white-space:normal!important;min-height:42px;line-height:1.3}
+ .mi{flex-wrap:wrap}
+ .mi .t{flex:1 1 100%}
+ .mi button{flex:1 1 auto;min-height:40px}
+ .ci{grid-template-columns:minmax(0,1fr) 96px!important}
+ .ci .nm{grid-column:1/-1}
+ .ci button{min-height:40px}
+ .row3:not([style]){grid-template-columns:minmax(0,1fr) 90px!important}
+ .row3:not([style])>button{grid-column:1/-1}
+ /* --- المحرر: أشرطة الإجراءات --- */
+ body.ui17 .u-etb{padding:8px!important;gap:6px!important;top:calc(var(--mobile-header-height) + 56px)!important}
+ body.ui17 .u-etb .m-sec{display:none!important}
+ body.ui17 .u-etb .m-more-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;min-width:48px}
+ body.ui17 .u-etb>button,body.ui17 .u-etb .grp>button,body.ui17 .u-etb .m-more-btn{min-height:44px!important;flex:1 1 auto!important}
+ body.ui17 .u-etb .grp{flex:1 1 auto;display:flex}
+ body.ui17 .u-etb .sp{display:none}
+ .u-fsec{padding:4px var(--mobile-card-padding) 14px!important}
+ .row2{gap:8px}
+ /* --- بنود الفاتورة ← بطاقات بحقول موصوفة --- */
+ body.ui17 .item,.item{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"hd del" "lnm lnm" "nm nm" "lq lp" "q p" "lw lu" "w u" "tot tot" "lcs lcs" "cs cs";gap:4px 10px!important;padding:10px 12px 12px!important;background:var(--u-surface)!important;align-items:end}
+ .item .m-lbl,.mrow .m-lbl,.prow .m-lbl{display:block;font-size:12.5px;font-weight:600;color:var(--u-text2);margin:4px 0 0;align-self:end}
+ .item .m-hd,.mrow .m-hd,.prow .m-hd{display:block;grid-area:hd;font-weight:700;font-size:13.5px;color:var(--u-text);align-self:center}
+ .item>[data-f=nm]{grid-area:nm}.item>[data-f=q]{grid-area:q}.item>[data-f=p]{grid-area:p}.item>[data-f=w]{grid-area:w}.item>[data-f=u]{grid-area:u}.item>[data-f=cs]{grid-area:cs}
+ .item>[data-f=del],.mrow>[data-f=del],.prow>[data-f=del]{grid-area:del;justify-self:end;width:44px!important;min-width:44px;height:44px!important;min-height:44px!important;border-radius:12px;color:var(--u-bad-tx)}
+ .item>.m-l-nm{grid-area:lnm}.item>.m-l-q{grid-area:lq}.item>.m-l-p{grid-area:lp}.item>.m-l-w{grid-area:lw}.item>.m-l-u{grid-area:lu}.item>.m-l-cs{grid-area:lcs}
+ .item .m-ltot,.mrow .m-ltot{display:flex;grid-area:tot;justify-content:space-between;align-items:center;background:var(--u-sunken);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums;margin-top:6px}
+ .item .m-ltot span,.mrow .m-ltot span{color:var(--u-text2);font-size:12.5px;font-weight:600}
+ .item .m-ltot b,.mrow .m-ltot b{direction:ltr;unicode-bidi:isolate}
+ .item .lb{display:none!important}
+ body.ui17 .mrow,.mrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"hd del" "lnm lnm" "nm nm" "lq lp" "q p" "tot tot" "lcs lcs" "cs cs";gap:4px 10px!important;border:1px solid var(--u-border);border-radius:12px;padding:10px 12px 12px;background:var(--u-surface)}
+ .mrow>[data-f=nm]{grid-area:nm}.mrow>[data-f=q]{grid-area:q}.mrow>[data-f=p]{grid-area:p}.mrow>[data-f=cs]{grid-area:cs}.mrow>.lt{display:none!important}
+ .mrow>.m-l-nm{grid-area:lnm}.mrow>.m-l-q{grid-area:lq}.mrow>.m-l-p{grid-area:lp}.mrow>.m-l-cs{grid-area:lcs}
+ body.ui17 .prow,.prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"hd del" "ld la" "d a" "lnt lnt" "nt nt";gap:4px 10px!important;border:1px solid var(--u-border);border-radius:12px;padding:10px 12px 12px;background:var(--u-surface)}
+ .prow>[data-f=d]{grid-area:d}.prow>[data-f=a]{grid-area:a}.prow>[data-f=nt]{grid-area:nt}
+ .prow>.m-l-d{grid-area:ld}.prow>.m-l-a{grid-area:la}.prow>.m-l-nt{grid-area:lnt}
+ /* --- المطالبات المالية --- */
+ .cl-tb{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cl-tb>.cl-search{grid-column:1/-1}
+ .cl-tb>*{min-width:0;flex:none!important}
+ .cl-tb select,.cl-tb input[type=date]{height:auto!important;width:100%}
+ .cl-dt{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+ .cl-tb>.u-seg{justify-self:start}
+ .cl-ebar{gap:6px}
+ .cl-ebar h2{flex:1 1 100%;font-size:17px;overflow-wrap:anywhere}
+ .cl-acts{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));width:100%}
+ .cl-acts>button{min-height:44px;white-space:normal}
+ .cl-g2,.cl-g3,.cl-ckg,.cl-tots,.cl-fin{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}
+ .cl-g3 .wide{grid-column:1/-1!important}
+ .cl-sb{padding:4px 12px 12px}
+ body.ui17 .cl-sh{min-height:48px}
+ .cl-it{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:10px}
+ .cl-it>*{min-width:0}
+ .cl-it .dh{display:none}
+ .cl-it .no{grid-column:1/2;align-self:center;font-weight:700}
+ .cl-it .f{grid-column:1/-1;order:-1}
+ body.ui17 .cl-it input.q,body.ui17 .cl-it input.u,body.ui17 .cl-it input.pr{width:100%!important;grid-column:span 2}
+ .cl-it .tot{grid-column:span 6;text-align:start;background:var(--u-sunken);border-radius:8px;padding:6px 10px}
+ body.ui17 .cl-it input.nt{grid-column:1/-1;width:100%!important}
+ .cl-it .src,.cl-it select.tp{grid-column:1/-1}
+ .cl-it .ib{grid-column:1/-1;justify-content:flex-end;gap:6px}
+ .cl-it .ib button{min-width:44px;min-height:44px}
+ .cl-it.sub,.cl-it.note{grid-template-columns:minmax(0,1fr)}
+ .cl-it.sub input,.cl-it.note input{grid-column:1/-1}
+ .cl-term{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .cl-term>*{min-width:0}
+ body.ui17 .cl-term select,body.ui17 .cl-term label,body.ui17 .cl-term input.nt{grid-column:1/-1;width:100%!important;flex:none}
+ body.ui17 .cl-term label{grid-column:auto}
+ body.ui17 .cl-term label input{width:100%!important;min-width:0}
+ .cl-term label{flex-direction:column;align-items:stretch}
+ .cl-term>button{grid-column:1/-1}
+ .cl-wl{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.ui17 .cl-wl>input,body.ui17 .cl-wl>select{width:100%!important;flex:none}
+ .cl-wl>button{grid-column:1/-1;justify-self:end}
+ .cl-sigs{grid-template-columns:minmax(0,1fr)!important}
+ .cl-link{flex-wrap:wrap}
+ .cl-link span{flex:1 1 100%}
+ .cl-link button{flex:1 1 auto;min-height:42px}
+ .cl-row>button,.cl-row>label.btn,.cl-row>select{min-height:42px}
+ .cl-add{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cl-add>select{grid-column:1/-1}
+ .cl-upi{flex-wrap:wrap}
+ .cl-card{padding:12px 14px}
+ .cl-showpv{bottom:calc(var(--mobile-bottom-nav-height) + var(--m-safe-b) + 12px)!important;inset-inline-start:12px!important}
+ .cl-new{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}
+ /* --- مصمم المنصات: الإطار يأخذ المساحة المتاحة فعلياً --- */
+ body.ui17[data-view="s"] #u-view{padding:0!important}
+ body.ui17[data-view="s"] #solarFrame{height:calc(var(--mobile-viewport-height) - var(--mobile-header-height) - var(--mobile-bottom-nav-height) - var(--m-safe-b))!important;min-height:280px;border-radius:0!important;border:0!important}
+ /* --- بوابة الدخول --- */
+ .g-card{width:100%!important}
+ .g-row{gap:8px}
+ .g-alt{gap:12px}
+ .g-link{min-height:40px}
+ .g-file small{max-width:100%}
+}
+/* الجداول ← بطاقات حتى عرض 900 (يشمل الهاتف أفقياً) */
+@media screen and (max-width:900px){
+ /* --- الجداول ← بطاقات (تُعلَّم بـ m-cardify وتُكتب التسميات بواسطة mobile.js) --- */
+ table.m-cardify,table.m-cardify tbody,table.m-cardify tfoot{display:block;width:100%;min-width:0!important;border:0!important;background:transparent!important}
+ table.m-cardify thead{display:none}
+ table.m-cardify tr{display:block;background:var(--u-surface);border:1px solid var(--u-border);border-radius:12px;padding:8px 12px;margin-bottom:8px;box-shadow:var(--u-shadow1)}
+ table.m-cardify tr.off{opacity:.55}
+ table.m-cardify td{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 0!important;border:0!important;border-bottom:1px dashed var(--u-border)!important;text-align:end!important;white-space:normal!important;min-width:0;overflow-wrap:anywhere;background:transparent!important}
+ table.m-cardify td:last-child{border-bottom:0!important}
+ table.m-cardify td::before{content:attr(data-label);flex:0 0 auto;max-width:48%;color:var(--u-text2);font-size:12.5px;font-weight:600;text-align:start}
+ table.m-cardify td[data-label=""]::before,table.m-cardify td:not([data-label])::before{display:none}
+ table.m-cardify td:not([data-label]),table.m-cardify td[data-label=""]{justify-content:flex-start}
+ table.m-cardify td.m-first{font-weight:700;font-size:14.5px;text-align:start!important;justify-content:flex-start}
+ table.m-cardify td.m-first::before{display:none}
+ table.m-cardify td.m-acts{justify-content:flex-start;flex-wrap:wrap}
+ table.m-cardify td>*{min-width:0}
+ table.m-cardify td input,table.m-cardify td select{flex:1 1 60%;max-width:62%}
+ table.m-cardify td.m-acts>button,table.m-cardify td.m-acts>.adm-acts{flex:0 0 auto}
+ table.m-cardify tr.grp{background:var(--u-sunken);box-shadow:none}
+ table.m-cardify td[colspan]{justify-content:flex-start;text-align:start!important}
+ table.m-cardify td[colspan]::before{display:none}
+ .adm-table,.cl-tw,#viewL .scroll,#viewP .scroll{overflow:visible!important;border:0!important;background:transparent!important}
+}
+/* هواتف صغيرة جداً */
+@media screen and (max-width:359px){
+ .row2{grid-template-columns:minmax(0,1fr)!important}
+ .pc-money{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .cl-tb{grid-template-columns:minmax(0,1fr)}
+ #u-bot button{font-size:10.5px!important}
+}
+/* الهاتف أفقياً والنوافذ القصيرة: الارتفاع هو القيد */
+@media screen and (max-height:500px){
+ #u-dlg .box,.uadm-dlg .box,body.ui17 .mbox,#pmbox{max-height:calc(var(--mobile-viewport-height) - 12px)!important}
+ .uadm-dlg{padding:6px;align-items:center}
+ .uadm-dlg .box.wide{height:calc(var(--mobile-viewport-height) - 12px)}
+ .uadm-dlg .hd{padding:8px 14px}
+ .uadm-dlg .ft{padding:8px 14px}
+ body.ui17 #modal,body.ui17 #cmodal,body.ui17 #smodal,body.ui17 #amodal,body.ui17 #setmodal,body.ui17 .pm{padding:6px!important;align-items:center!important}
+ #u-more .sheet{max-height:calc(var(--mobile-viewport-height) - 8px)}
+ .u-bellpop{max-height:calc(var(--mobile-viewport-height) - var(--mobile-header-height) - 16px)!important}
+ body.ui17[data-view="s"] #solarFrame{height:calc(var(--mobile-viewport-height) - var(--mobile-header-height) - var(--mobile-bottom-nav-height) - var(--m-safe-b) - 8px)!important;min-height:220px}
+ .m-etabs{top:var(--mobile-header-height)}
+ body.ui17 .u-etb{position:static!important}
+ body.ui17 .card.prev{position:static!important}
+}
+@media (prefers-reduced-motion:reduce){#u-more .sheet{animation:none}}
+@media print{.m-etabs,.m-lbl,.m-ltot,.m-hd,.m-more-btn,.m-sheet{display:none!important}}
+/* قائمة الإجراءات الإضافية للمحرر (Bottom Sheet) */
+.m-sheet{position:fixed;inset:0;z-index:var(--z-sheet);background:rgba(8,15,30,.45);display:flex;align-items:flex-end}
+.m-sheet[hidden]{display:none}
+.m-sheet .sheet{width:100%;max-height:min(85vh,calc(var(--mobile-viewport-height) - 16px));display:flex;flex-direction:column;background:var(--u-surface);border-radius:20px 20px 0 0;padding:8px 12px calc(12px + var(--m-safe-b));box-shadow:var(--u-shadow3);animation:uUp 200ms var(--u-ease)}
+.m-sheet .grab{width:42px;height:4px;border-radius:4px;background:var(--u-border2);margin:4px auto 8px}
+.m-sheet .m-sh{display:flex;align-items:center;gap:8px;padding:0 4px 6px}.m-sheet .m-sh b{flex:1;font-size:16px}
+body.ui17 .m-sheet button.m-x{all:unset;box-sizing:border-box;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;cursor:pointer;color:var(--u-text2)}
+.m-sheet .m-sb{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+body.ui17 .m-sheet .m-sb button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;font-weight:600;cursor:pointer;white-space:normal}
+body.ui17 .m-sheet .m-sb button:hover,body.ui17 .m-sheet .m-sb button:focus-visible{background:var(--u-hover)}
+@media (min-width:761px){.m-sheet{align-items:center;justify-content:center}.m-sheet .sheet{width:min(420px,calc(100% - 32px));border-radius:20px}}
+/* المطالبات: إخفاء المعاينة خيار للكمبيوتر فقط. على العمود الواحد يبقى قسم واحد ظاهر دائماً */
+@media screen and (max-width:1100px){
+ .cl-ed.nopv.m-pv .cl-pvw{display:flex!important}
+ .cl-ed.nopv.m-form .cl-form{display:flex!important}
+ .cl-ed.nopv .cl-split{display:none!important}
+ [data-cl="hidepv"],.cl-showpv{display:none!important}
+ .cl-pvw{height:calc(var(--mobile-viewport-height) - var(--mobile-header-height) - var(--mobile-bottom-nav-height) - var(--m-safe-b) - 70px)!important;min-height:320px}
+ .cl-mtabs{position:sticky;top:var(--mobile-header-height);z-index:var(--z-sticky);background:var(--u-bg);padding:4px 0}
+ body.ui17 .cl-mtabs button{min-height:44px}
+}

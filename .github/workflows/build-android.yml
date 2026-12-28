@@ -24,7 +24,7 @@ jobs:
         id: v
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then V="${{ github.event.release.tag_name }}"; V="${V#v}"; else V=$(node -p "require('./desktop/package.json').version"); fi
+          if [ "${{ github.event_name }}" = "release" ]; then V="${{ github.event.release.tag_name }}"; V="${V#v}"; else V=$(node -p "try{require('./desktop/package.json').version}catch(e){require('./package.json').version}"); fi
           echo "version=$V" >> "$GITHUB_OUTPUT"; echo "Android version: $V"
       - name: Web files (same as desktop)
         run: |

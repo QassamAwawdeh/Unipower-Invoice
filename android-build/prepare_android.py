@@ -5,6 +5,7 @@
 - رقم الإصدار (versionName/versionCode) من وسم الإصدار
 - التوقيع بالمفتاح الدائم من أسرار GitHub (إن وُجد)
 - صلاحية فتح شاشة تثبيت التحديث (REQUEST_INSTALL_PACKAGES)
+- windowSoftInputMode=adjustResize: لوحة المفاتيح لا تغطي الحقول
 الاستعمال: python3 android-build/prepare_android.py 2.2.2"""
 import os, re, sys, glob
 from PIL import Image, ImageDraw
@@ -71,5 +72,8 @@ open(g, "w").write(s)
 mf = os.path.join(ROOT, "android/app/src/main/AndroidManifest.xml"); x = open(mf).read()
 if "REQUEST_INSTALL_PACKAGES" not in x:
     x = x.replace("</manifest>", '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
+# لوحة المفاتيح تصغّر مساحة الصفحة بدل تغطية الحقول (الواجهة تقيس visualViewport وتتكيّف)
+if "windowSoftInputMode" not in x:
+    x = x.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"', 1)
 open(mf, "w").write(x)
 print("android prepared:", ver, code, "signed" if os.environ.get("UNI_KS") else "debug-signed", len(sp), "splash")
